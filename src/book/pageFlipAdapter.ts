@@ -61,6 +61,8 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
   let destroyed = true;
   let engineRoot: HTMLElement | null = null;
   let rafAlive = false;
+  let hardShadowObserver: MutationObserver | null = null;
+  let hardCastShadow: HTMLElement | null = null;
   const rafIds = new Set<number>();
   const listeners = new Map<PageFlipEventName, Set<PageFlipHandler>>();
 
@@ -73,6 +75,13 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
     rafAlive = false;
     for (const id of rafIds) rafHost.cancelAnimationFrame(id);
     rafIds.clear();
+  };
+
+  const stopHardCastShadow = () => {
+    hardShadowObserver?.disconnect();
+    hardShadowObserver = null;
+    hardCastShadow?.remove();
+    hardCastShadow = null;
   };
 
   const withScopedRaf = (callback: () => void) => {
@@ -104,12 +113,59 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
     }
   };
 
+  const attachHardCastShadow = () => {
+    if (!engineRoot) return;
+
+    stopHardCastShadow();
+    const source = engineRoot.querySelector<HTMLElement>(".stf__hardShadow");
+    if (!source) return;
+
+    hardCastShadow = document.createElement("div");
+    hardCastShadow.className = "nene-hard-cast-shadow";
+    hardCastShadow.setAttribute("aria-hidden", "true");
+    engineRoot.append(hardCastShadow);
+
+    const sync = () => {
+      if (!hardCastShadow) return;
+      if (source.style.display === "none") {
+        hardCastShadow.style.display = "none";
+        return;
+      }
+
+      const width = Number.parseFloat(source.style.width);
+      const hingeX = Number.parseFloat(source.style.left);
+      const height = Number.parseFloat(source.style.height);
+      if (!Number.isFinite(width) || !Number.isFinite(hingeX) || width <= 0) {
+        hardCastShadow.style.display = "none";
+        return;
+      }
+
+      const pointsLeft = source.style.transform.includes("rotateY(180deg)");
+      const projectedLeft = pointsLeft ? hingeX - width : hingeX;
+
+      hardCastShadow.style.display = "block";
+      hardCastShadow.style.left = `${projectedLeft}px`;
+      hardCastShadow.style.top = "0px";
+      hardCastShadow.style.width = `${Math.max(1, width)}px`;
+      hardCastShadow.style.height = `${Number.isFinite(height) && height > 0 ? height : 960}px`;
+      hardCastShadow.style.zIndex = source.style.zIndex || "4";
+    };
+
+    const MutationObserverCtor = engineRoot.ownerDocument.defaultView?.MutationObserver;
+    if (MutationObserverCtor) {
+      hardShadowObserver = new MutationObserverCtor(sync);
+      hardShadowObserver.observe(source, { attributes: true, attributeFilter: ["style"] });
+    }
+    sync();
+  };
+
   const destroy = () => {
     if (!instance && host.childElementCount === 0) {
       destroyed = true;
       return;
     }
 
+    stopHardCastShadow();
     stopEngineRaf();
     detachInstanceListeners();
     instance?.destroy();
@@ -154,6 +210,7 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
       withScopedRaf(() => {
         instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
       });
+      attachHardCastShadow();
       destroyed = false;
     },
     next(corner = "top") {
