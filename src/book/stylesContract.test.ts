@@ -21,11 +21,19 @@ test("open spread keeps both 728x976 hard-cover bases below the 720x960 paper", 
   assert.match(styles, /\.book-frame--open-spread::after\s*\{[\s\S]*?left:\s*720px;/);
 });
 
-test("terminal hard turn removes the stationary right hard-cover base", () => {
+test("terminal hard turn keeps the stationary right base hidden through its completed frame", () => {
   assert.match(
     styles,
-    /:has\(\.book-page--back-cover-outer:not\(\.--simple\)\[style\*="display: block"\]\)::after[\s\S]*?visibility:\s*hidden;/,
+    /:has\(\.book-page--back-cover-outer\[style\*="display: block"\]\)::after[\s\S]*?visibility:\s*hidden;/,
   );
+  assert.doesNotMatch(styles, /book-page--back-cover-outer:not\(\.--simple\)/);
+});
+
+test("closing the opened front cover keeps the right base, then recenters the closed book", () => {
+  assert.match(styles, /\.book-frame--closing-front::after/);
+  const recenterRule = styles.match(/\.book-frame--moving-front-to-center \.book-live\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+  assert.match(recenterRule, /translateX\(-364px\)/);
+  assert.match(recenterRule, /420ms/);
 });
 
 test("closed reset shell exposes a recessed white page block between kraft covers", () => {
