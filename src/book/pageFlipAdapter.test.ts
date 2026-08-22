@@ -47,6 +47,10 @@ test("PageFlip adapter mounts one fixed physical book with role and surface iden
         "book-page--front-cover-outer",
       ),
     );
+    assert.equal(typeof adapter.startPointer, "function");
+    assert.equal(typeof adapter.movePointer, "function");
+    assert.equal(typeof adapter.endPointer, "function");
+    assert.equal(typeof adapter.cancelPointer, "function");
     assert.ok(pendingRafs.size > 0);
 
     adapter.destroy();
