@@ -5,16 +5,16 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   COVER_SLOT_CENTER_OFFSET,
   calculateBookGeometry,
   calculateTurnZoneWidthCss,
+  clientPointToBookPoint,
 } from "./book/bookGeometry";
 import { isBookLocked, reduceBookState } from "./book/bookStateMachine";
-import { createPageFlipAdapter, type PageFlipAdapter } from "./book/pageFlipAdapter";
+import { createPageFlipAdapter, type FlipCorner, type PageFlipAdapter } from "./book/pageFlipAdapter";
 import { TASK1_PAGES } from "./book/task1Pages";
 import type { BookState } from "./book/types";
 
@@ -23,6 +23,25 @@ const FRONT_PAUSE_MS = 80;
 const ROTATE_MS = 900;
 const RECENTER_MS = 420;
 const POINTER_DRAG_THRESHOLD = 5;
+
+type PointerSide = "previous" | "next";
+type PointerGesture = {
+  active: boolean;
+  pointerId: number | null;
+  side: PointerSide | null;
+  startX: number;
+  startY: number;
+  moved: boolean;
+};
+
+const EMPTY_POINTER_GESTURE: PointerGesture = {
+  active: false,
+  pointerId: null,
+  side: null,
+  startX: 0,
+  startY: 0,
+  moved: false,
+};
 
 function stateLabel(state: BookState): string {
   return state.replaceAll("-", " ");
@@ -35,7 +54,7 @@ export function BookSpike() {
   const timersRef = useRef<number[]>([]);
   const stateRef = useRef<BookState>("closed-front-centered");
   const engineBusyRef = useRef(false);
-  const pointerGestureRef = useRef({ x: 0, y: 0, moved: false });
+  const pointerGestureRef = useRef<PointerGesture>({ ...EMPTY_POINTER_GESTURE });
 
   const [state, setState] = useState<BookState>("closed-front-centered");
   const [bookScale, setBookScale] = useState(1);
@@ -65,6 +84,10 @@ export function BookSpike() {
     return isBookLocked(stateRef.current) || engineBusyRef.current;
   }, []);
 
+  const resetPointerGesture = useCallback(() => {
+    pointerGestureRef.current = { ...EMPTY_POINTER_GESTURE };
+  }, []);
+
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -90,16 +113,17 @@ export function BookSpike() {
     adapter.mount(TASK1_PAGES);
 
     adapter.on("flip", (event: { pageIndex: number }) => {
-      const pageIndex = event.pageIndex;
-      if (stateRef.current === "open-spread" && pageIndex === TASK1_PAGES.length - 1) {
+      if (
+        stateRef.current === "open-spread" &&
+        event.pageIndex === TASK1_PAGES.length - 1
+      ) {
         transition({ type: "BACK_COVER_REACHED" });
       }
     });
 
     adapter.on("changeState", (event: { state: string }) => {
-      const engineState = event.state;
-      engineBusyRef.current = engineState !== "read";
-      if (engineState !== "read") return;
+      engineBusyRef.current = event.state !== "read";
+      if (event.state !== "read") return;
 
       const pageIndex = adapter.getCurrentPageIndex();
       if (stateRef.current === "opening-front" && pageIndex > 0) {
@@ -117,8 +141,9 @@ export function BookSpike() {
       adapter.destroy();
       adapterRef.current = null;
       engineBusyRef.current = false;
+      resetPointerGesture();
     };
-  }, [clearTimers, transition]);
+  }, [clearTimers, resetPointerGesture, transition]);
 
   const openFromFront = useCallback(() => {
     if (navigationLocked() || stateRef.current !== "closed-front-centered") return;
@@ -167,47 +192,112 @@ export function BookSpike() {
   }, [clearTimers, navigationLocked, schedule, transition]);
 
   const handlePointerDownCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    pointerGestureRef.current = {
-      x: event.clientX,
-      y: event.clientY,
-      moved: false,
-    };
-  }, []);
-
-  const handlePointerMoveCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    const gesture = pointerGestureRef.current;
-    if (gesture.moved) return;
-    if (
-      Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >
-      POINTER_DRAG_THRESHOLD
-    ) {
-      gesture.moved = true;
-    }
-  }, []);
-
-  const handleLiveClickCapture = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
-    const gesture = pointerGestureRef.current;
-    if (gesture.moved) {
-      gesture.moved = false;
-      return;
-    }
     if (navigationLocked() || stateRef.current !== "open-spread") return;
 
     const host = hostRef.current;
-    if (!host) return;
+    const adapter = adapterRef.current;
+    if (!host || !adapter) return;
+
     const rect = host.getBoundingClientRect();
     const zoneWidth = calculateTurnZoneWidthCss(bookScale);
+    let side: PointerSide | null = null;
 
-    if (event.clientX <= rect.left + zoneWidth) {
-      event.preventDefault();
-      event.stopPropagation();
-      adapterRef.current?.previous();
-    } else if (event.clientX >= rect.right - zoneWidth) {
-      event.preventDefault();
-      event.stopPropagation();
-      adapterRef.current?.next();
+    if (event.clientX <= rect.left + zoneWidth) side = "previous";
+    else if (event.clientX >= rect.right - zoneWidth) side = "next";
+    if (!side) return;
+
+    pointerGestureRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      side,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
+
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is an enhancement; the gesture still works while the
+      // pointer remains over the book.
     }
+
+    adapter.startPointer(clientPointToBookPoint(rect, event.clientX, event.clientY));
+    event.preventDefault();
   }, [bookScale, navigationLocked]);
+
+  const handlePointerMoveCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = pointerGestureRef.current;
+    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+
+    const host = hostRef.current;
+    const adapter = adapterRef.current;
+    if (!host || !adapter) return;
+
+    if (
+      !gesture.moved &&
+      Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >
+        POINTER_DRAG_THRESHOLD
+    ) {
+      gesture.moved = true;
+    }
+
+    if (gesture.moved) {
+      adapter.movePointer(
+        clientPointToBookPoint(host.getBoundingClientRect(), event.clientX, event.clientY),
+        event.pointerType === "touch",
+      );
+      event.preventDefault();
+    }
+  }, []);
+
+  const finishPointerGesture = useCallback((event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const gesture = pointerGestureRef.current;
+    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+
+    const host = hostRef.current;
+    const adapter = adapterRef.current;
+
+    try {
+      if (host && adapter) {
+        if (cancelled) {
+          adapter.cancelPointer();
+        } else if (gesture.moved) {
+          adapter.endPointer(
+            clientPointToBookPoint(host.getBoundingClientRect(), event.clientX, event.clientY),
+          );
+        } else {
+          // Clear PageFlip's internal touch latch without asking it to interpret
+          // the tap. The app then performs exactly one outer-edge click turn.
+          adapter.cancelPointer();
+          const rect = host.getBoundingClientRect();
+          const corner: FlipCorner =
+            event.clientY < rect.top + rect.height / 2 ? "top" : "bottom";
+          if (gesture.side === "previous") adapter.previous(corner);
+          else if (gesture.side === "next") adapter.next(corner);
+        }
+      }
+    } finally {
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // Ignore capture cleanup on browsers that already released it.
+      }
+      resetPointerGesture();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, [resetPointerGesture]);
+
+  const handlePointerUpCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    finishPointerGesture(event, false);
+  }, [finishPointerGesture]);
+
+  const handlePointerCancelCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    finishPointerGesture(event, true);
+  }, [finishPointerGesture]);
 
   useEffect(() => {
     const handleWindowKeyboardNavigation = (event: WindowEventMap["keydown"]) => {
@@ -242,7 +332,8 @@ export function BookSpike() {
             aria-label="空书翻页区域，使用外侧页边或键盘方向键翻页"
             onPointerDownCapture={handlePointerDownCapture}
             onPointerMoveCapture={handlePointerMoveCapture}
-            onClickCapture={handleLiveClickCapture}
+            onPointerUpCapture={handlePointerUpCapture}
+            onPointerCancelCapture={handlePointerCancelCapture}
           />
 
           {state === "closed-front-centered" && (
