@@ -41,15 +41,10 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
-test("hard-page gradients stay off while the rotating hard composite keeps a rigid drop shadow", () => {
+test("hard-page engine gradients are replaced by narrow non-gradient cast-shadow bands", () => {
   assert.match(
     hardShadowPolicy,
-    /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
-  );
-  assert.match(hardShadowPolicy, /\.stf__item\.--hard:not\(\.--simple\):not\(\[style\*="rotateY\(0deg\)"\]\)/);
-  assert.match(
-    hardShadowPolicy,
-    /filter:\s*drop-shadow\(0 18px 34px rgba\(41, 35, 28, \.12\)\)/,
+    /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?width:\s*18px\s*!important;[\s\S]*?background:\s*rgba\(41, 35, 28, \.10\)\s*!important;[\s\S]*?box-shadow:\s*0 4px 14px rgba\(41, 35, 28, \.14\)\s*!important;/,
   );
   assert.match(
     hardShadowPolicy,
