@@ -45,8 +45,6 @@ button {
   perspective: 1800px;
 }
 
-/* The frame is the one spatial reference for the whole spike. It is always
-   centered on the reading gutter; only the whole frame scales responsively. */
 .book-frame {
   position: absolute;
   top: 50%;
@@ -70,9 +68,6 @@ button {
   will-change: transform;
 }
 
-/* PageFlip's single front cover occupies the right half of its fixed spread.
-   Shift that same live book left only while fully closed, then move the whole
-   closed book to its natural right-slot geometry before opening. */
 .book-frame--closed-front-centered .book-live {
   transform: translateX(-364px);
 }
@@ -99,8 +94,10 @@ button {
   position: relative;
 }
 
+/* StPageFlip rewrites top/left/transform on this node every frame. It must
+   stay in the same absolute positioning model used by .stf__item. */
 .book-page {
-  position: relative;
+  position: absolute;
   width: 720px;
   height: 960px;
   overflow: visible;
@@ -115,6 +112,7 @@ button {
   display: grid;
   place-items: center;
   overflow: hidden;
+  pointer-events: none;
   background: #f7f4ec;
 }
 
@@ -124,6 +122,13 @@ button {
 
 .book-page--surface-kraft .page-surface {
   background: #b79a72;
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
+}
+
+/* Static closed cover gets the book-level depth shadow. During a hard turn the
+   library owns the animated hard shadow, so the same page does not cast a
+   second competing moving shadow. */
+.book-page--surface-kraft.--simple .page-surface {
   box-shadow:
     inset 0 0 0 1px rgba(157, 127, 92, .24),
     0 18px 34px rgba(41, 35, 28, .12);
@@ -212,8 +217,6 @@ button {
   left: -8px;
 }
 
-/* Back-body reset uses one independent closed-book shell only after the live
-   engine has already reached its real terminal closed-back-left geometry. */
 .closed-shell-track {
   position: absolute;
   z-index: 30;
