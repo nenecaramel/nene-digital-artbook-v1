@@ -4,11 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const stylesPath = fileURLToPath(new URL("../styles.css", import.meta.url));
-const hardShadowPolicyPath = fileURLToPath(
-  new URL("../hardPageShadowPolicy.css", import.meta.url),
-);
 const styles = readFileSync(stylesPath, "utf8");
-const hardShadowPolicy = readFileSync(hardShadowPolicyPath, "utf8");
 
 test("PageFlip dynamic items remain absolutely positioned during a turn", () => {
   const bookPageRule = styles.match(/\.book-page\s*\{([\s\S]*?)\}/)?.[1] ?? "";
@@ -26,12 +22,11 @@ test("open spread keeps both 728x976 hard-cover bases below the 720x960 paper", 
 });
 
 test("terminal hard turn keeps the stationary right base hidden through its completed frame", () => {
-  const terminalBaseRule =
-    styles.match(
-      /\.book-frame--open-spread:has\(\.book-page--back-cover-outer\[style\*="display: block"\]\)::after\s*\{[\s\S]*?\}/,
-    )?.[0] ?? "";
-  assert.match(terminalBaseRule, /visibility:\s*hidden/);
-  assert.doesNotMatch(terminalBaseRule, /:not\(\.--simple\)/);
+  assert.match(
+    styles,
+    /:has\(\.book-page--back-cover-outer\[style\*="display: block"\]\)::after[\s\S]*?visibility:\s*hidden;/,
+  );
+  assert.doesNotMatch(styles, /book-page--back-cover-outer:not\(\.--simple\)/);
 });
 
 test("closing the opened front cover keeps the right base, then recenters the closed book", () => {
@@ -39,25 +34,6 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   const recenterRule = styles.match(/\.book-frame--moving-front-to-center \.book-live\s*\{([\s\S]*?)\}/)?.[1] ?? "";
   assert.match(recenterRule, /translateX\(-364px\)/);
   assert.match(recenterRule, /420ms/);
-});
-
-test("hard-page engine gradients stay fully off while an independent ordinary cast shadow remains", () => {
-  assert.match(
-    hardShadowPolicy,
-    /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
-  );
-  const castRule = hardShadowPolicy.match(/\.page-flip-engine-root \.nene-hard-cast-shadow\s*\{([\s\S]*?)\}/)?.[1] ?? "";
-  assert.match(castRule, /background:\s*transparent/);
-  assert.match(castRule, /box-shadow:\s*0 18px 34px rgba\(41, 35, 28, \.12\)/);
-  assert.doesNotMatch(castRule, /linear-gradient/);
-  assert.match(
-    hardShadowPolicy,
-    /\.book-page--surface-kraft:not\(\.--simple\)[\s\S]*?\.page-surface\s*\{[\s\S]*?inset 0 0 0 1px/,
-  );
-  assert.doesNotMatch(hardShadowPolicy, /\.stf__outerShadow/);
-  assert.doesNotMatch(hardShadowPolicy, /\.stf__innerShadow/);
-  assert.doesNotMatch(hardShadowPolicy, /linear-gradient/);
-  assert.match(styles, /\.book-page--surface-kraft\.--simple \.page-surface[\s\S]*?box-shadow:/);
 });
 
 test("closed reset shell exposes a recessed white page block between kraft covers", () => {

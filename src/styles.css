@@ -97,21 +97,6 @@ button {
   visibility: hidden;
 }
 
-/* Remove only the two large changing hard-page gradients requested in visual
-   review. StPageFlip rotates hardInnerShadow 180deg during the first half of a
-   forward hard turn, then removes that rotateY for the second half. */
-.book-frame--opening-front .stf__hardInnerShadow[style*="rotateY(180deg)"] {
-  display: none !important;
-}
-
-.book-frame--open-spread:has(
-    .book-page--back-cover-inner:not(.--simple)[style*="display: block"],
-    .book-page--back-cover-outer:not(.--simple)[style*="display: block"]
-  )
-  .stf__hardInnerShadow[style*="display: block"]:not([style*="rotateY(180deg)"]) {
-  display: none !important;
-}
-
 .book-live {
   position: absolute;
   top: 8px;

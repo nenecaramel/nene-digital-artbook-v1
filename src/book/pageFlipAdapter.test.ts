@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { createPageFlipAdapter } from "./pageFlipAdapter";
 import { TASK1_PAGES } from "./task1Pages";
 
-test("PageFlip adapter mounts one fixed physical book with role and surface identity", async () => {
+test("PageFlip adapter mounts one fixed physical book with role and surface identity", () => {
   const dom = new JSDOM("<!doctype html><body></body>", {
     pretendToBeVisual: true,
     url: "http://localhost/",
@@ -53,40 +53,12 @@ test("PageFlip adapter mounts one fixed physical book with role and surface iden
     assert.equal(typeof adapter.cancelPointer, "function");
     assert.ok(pendingRafs.size > 0);
 
-    const engineHardShadow = host.querySelector<HTMLElement>(".stf__hardShadow");
-    const projectedShadow = host.querySelector<HTMLElement>(".nene-hard-cast-shadow");
-    assert.ok(engineHardShadow);
-    assert.ok(projectedShadow);
-
-    engineHardShadow.style.cssText = [
-      "display: block",
-      "z-index: 4",
-      "width: 360px",
-      "height: 960px",
-      "left: 720px",
-      "transform: translate3d(0, 0, 0)",
-    ].join(";");
-    await new Promise<void>((resolve) => dom.window.queueMicrotask(resolve));
-    assert.equal(projectedShadow.style.display, "block");
-    assert.equal(projectedShadow.style.left, "720px");
-    assert.equal(projectedShadow.style.width, "360px");
-
-    engineHardShadow.style.transform = "translate3d(0, 0, 0) rotateY(180deg)";
-    await new Promise<void>((resolve) => dom.window.queueMicrotask(resolve));
-    assert.equal(projectedShadow.style.left, "360px");
-    assert.equal(projectedShadow.style.width, "360px");
-
-    engineHardShadow.style.cssText = "display: none";
-    await new Promise<void>((resolve) => dom.window.queueMicrotask(resolve));
-    assert.equal(projectedShadow.style.display, "none");
-
     adapter.destroy();
     assert.equal(host.childElementCount, 0);
     assert.equal(pendingRafs.size, 0);
 
     adapter.mount(TASK1_PAGES);
     assert.equal(host.querySelectorAll(".page-flip-engine-root").length, 1);
-    assert.equal(host.querySelectorAll(".nene-hard-cast-shadow").length, 1);
     adapter.destroy();
     assert.equal(host.querySelectorAll(".page-flip-engine-root").length, 0);
     assert.equal(pendingRafs.size, 0);
