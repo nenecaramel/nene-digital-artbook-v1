@@ -41,13 +41,22 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
-test("all hard-page gradient shadows are suppressed without touching soft-page gradients", () => {
+test("hard-page gradients stay off while rigid-page drop shadows remain", () => {
   assert.match(
     hardShadowPolicy,
     /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
   );
+  assert.match(
+    hardShadowPolicy,
+    /\.page-flip-engine-root \.book-page--hard:not\(\.--simple\) \.page-surface\s*\{[\s\S]*?box-shadow:/,
+  );
+  assert.match(
+    hardShadowPolicy,
+    /\.page-flip-engine-root \.book-page--hard\.book-page--surface-kraft:not\(\.--simple\) \.page-surface\s*\{[\s\S]*?inset 0 0 0 1px[\s\S]*?0 18px 34px/,
+  );
   assert.doesNotMatch(hardShadowPolicy, /\.stf__outerShadow/);
   assert.doesNotMatch(hardShadowPolicy, /\.stf__innerShadow/);
+  assert.doesNotMatch(hardShadowPolicy, /linear-gradient/);
   assert.match(styles, /\.book-page--surface-kraft\.--simple \.page-surface[\s\S]*?box-shadow:/);
 });
 
