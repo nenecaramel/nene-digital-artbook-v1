@@ -37,18 +37,14 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
-test("only the requested half-turn hard inner shadows are suppressed", () => {
-  assert.ok(
-    styles.includes(
-      '.book-frame--opening-front .stf__hardInnerShadow[style*="rotateY(180deg)"]',
-    ),
+test("all hard-page gradient shadows are suppressed without touching soft-page gradients", () => {
+  assert.match(
+    styles,
+    /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
   );
-  assert.ok(
-    styles.includes(
-      '.stf__hardInnerShadow[style*="display: block"]:not([style*="rotateY(180deg)"])',
-    ),
-  );
-  assert.doesNotMatch(styles, /\.book-frame--opening-front \.stf__hardShadow/);
+  assert.doesNotMatch(styles, /\.page-flip-engine-root \.stf__outerShadow[\s\S]*?display:\s*none\s*!important/);
+  assert.doesNotMatch(styles, /\.page-flip-engine-root \.stf__innerShadow[\s\S]*?display:\s*none\s*!important/);
+  assert.match(styles, /\.book-page--surface-kraft\.--simple \.page-surface[\s\S]*?box-shadow:/);
 });
 
 test("closed reset shell exposes a recessed white page block between kraft covers", () => {
