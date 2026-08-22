@@ -59,6 +59,7 @@ button {
    owns the moving paper/cover faces; these bases keep the physical shell from
    disappearing when a cover page leaves the engine's active spread. */
 .book-frame--opening-front::after,
+.book-frame--closing-front::after,
 .book-frame--open-spread::before,
 .book-frame--open-spread::after {
   position: absolute;
@@ -80,16 +81,19 @@ button {
 }
 
 /* Right/back cover: present underneath the title and every right paper stack,
-   including while the final soft page uncovers the inside back cover. */
+   including while the final soft page uncovers the inside back cover. It also
+   remains while the opened front cover closes back across the spread. */
 .book-frame--opening-front::after,
+.book-frame--closing-front::after,
 .book-frame--open-spread::after {
   left: 720px;
 }
 
-/* When the real back cover itself begins its terminal hard turn there must not
-   be a second stationary hard board left behind on the right. StPageFlip marks
-   the actively rendered terminal page display:block and removes --simple. */
-.book-frame--open-spread:has(.book-page--back-cover-outer:not(.--simple)[style*="display: block"])::after {
+/* Keep the stationary right hard-cover base hidden for every frame in which
+   the real terminal cover is rendered, including its final --simple frame.
+   Otherwise the pseudo base reappears for one paint and flashes kraft on the
+   right just before React advances the terminal state. */
+.book-frame--open-spread:has(.book-page--back-cover-outer[style*="display: block"])::after {
   visibility: hidden;
 }
 
@@ -113,6 +117,14 @@ button {
 
 .book-frame--moving-to-right-slot .book-live {
   transform: translateX(0);
+  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
+}
+
+/* Reverse of the opening translation: the front cover has already completed
+   its hard turn into the right slot before this whole closed book moves back
+   to the centered closed-front position. */
+.book-frame--moving-front-to-center .book-live {
+  transform: translateX(-364px);
   transition: transform 420ms cubic-bezier(.22,.61,.36,1);
 }
 
@@ -258,6 +270,13 @@ button {
   left: calc(50% - 364px);
 }
 
+/* On the first stable spread the left hard board is the opened front cover.
+   Its whole body closes the book; the page edge is not a second interaction
+   target in this state. */
+.book-cover-hit--opened-front {
+  left: -8px;
+}
+
 .book-cover-hit--back {
   left: -8px;
 }
@@ -324,7 +343,7 @@ button {
   -webkit-backface-visibility: hidden;
   box-shadow:
     inset 0 0 0 1px rgba(157, 127, 92, .24),
-    0 28px 58px rgba(41, 35, 28, .18),
+    0 28px 58px rgba(41, 35, 28,.18),
     0 8px 18px rgba(41, 35, 28, .10);
 }
 
