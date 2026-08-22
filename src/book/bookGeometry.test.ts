@@ -6,6 +6,7 @@ import {
   HARD_COVER_WIDTH,
   SHADOW_SAFE_ZONE,
   calculateBookGeometry,
+  clientPointToBookPoint,
   TASK1_BOOK_BOUNDS,
 } from "./bookGeometry";
 
@@ -33,4 +34,11 @@ test("safe-area insets reduce available fit space without changing the physical 
   assert.ok(withInsets.availableHeight < withoutInsets.availableHeight);
   assert.equal(withInsets.bookBoundsWidth, withoutInsets.bookBoundsWidth);
   assert.equal(withInsets.bookBoundsHeight, withoutInsets.bookBoundsHeight);
+});
+
+test("pointer coordinates are converted from scaled viewport pixels back into fixed book coordinates", () => {
+  const rect = { left: 100, top: 50, width: 720, height: 480 };
+
+  assert.deepEqual(clientPointToBookPoint(rect, 460, 290), { x: 720, y: 480 });
+  assert.deepEqual(clientPointToBookPoint(rect, 820, 530), { x: 1440, y: 960 });
 });
