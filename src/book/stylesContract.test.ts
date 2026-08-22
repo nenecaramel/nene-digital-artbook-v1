@@ -36,6 +36,20 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
+test("only the requested half-turn hard inner shadows are suppressed", () => {
+  assert.ok(
+    styles.includes(
+      '.book-frame--opening-front .stf__hardInnerShadow[style*="rotateY(180deg)"]',
+    ),
+  );
+  assert.ok(
+    styles.includes(
+      '.stf__hardInnerShadow[style*="display: block"]:not([style*="rotateY(180deg)"])',
+    ),
+  );
+  assert.doesNotMatch(styles, /\.book-frame--opening-front \.stf__hardShadow/);
+});
+
 test("closed reset shell exposes a recessed white page block between kraft covers", () => {
   assert.match(styles, /--closed-book-depth:\s*24px/);
   assert.match(styles, /\.closed-shell::before[\s\S]*?top:\s*8px;[\s\S]*?left:\s*8px;[\s\S]*?height:\s*960px;/);
