@@ -22,7 +22,7 @@ const FRONT_MOVE_MS = 420;
 const FRONT_PAUSE_MS = 80;
 const ROTATE_MS = 900;
 const RECENTER_MS = 420;
-const POINTER_DRAG_THRESHOLD = 8;
+const POINTER_DRAG_THRESHOLD = 5;
 
 function stateLabel(state: BookState): string {
   return state.replaceAll("-", " ");
@@ -89,13 +89,15 @@ export function BookSpike() {
     adapterRef.current = adapter;
     adapter.mount(TASK1_PAGES);
 
-    adapter.on("flip", ({ pageIndex }) => {
+    adapter.on("flip", (event: { pageIndex: number }) => {
+      const pageIndex = event.pageIndex;
       if (stateRef.current === "open-spread" && pageIndex === TASK1_PAGES.length - 1) {
         transition({ type: "BACK_COVER_REACHED" });
       }
     });
 
-    adapter.on("changeState", ({ state: engineState }) => {
+    adapter.on("changeState", (event: { state: string }) => {
+      const engineState = event.state;
       engineBusyRef.current = engineState !== "read";
       if (engineState !== "read") return;
 
@@ -146,8 +148,6 @@ export function BookSpike() {
     setShellRotation(0);
     setShellRecentering(false);
 
-    // Give the shell one painted frame in exact closed-back-left geometry,
-    // then rotate the whole closed book around the fixed gutter/spine.
     schedule(() => setShellRotation(180), 16);
     schedule(() => {
       transition({ type: "ROTATE_FINISHED" });
@@ -233,9 +233,7 @@ export function BookSpike() {
           className={`book-frame book-frame--${state}`}
           data-book-state={state}
           data-book-scale={bookScale}
-          style={{
-            transform: `translate(-50%, -50%) scale(${bookScale})`,
-          }}
+          style={{ transform: `translate(-50%, -50%) scale(${bookScale})` }}
         >
           <div
             className={`book-live ${shellVisible ? "book-live--hidden" : ""}`}
