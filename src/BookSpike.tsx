@@ -57,6 +57,7 @@ export function BookSpike() {
   const pointerGestureRef = useRef<PointerGesture>({ ...EMPTY_POINTER_GESTURE });
 
   const [state, setState] = useState<BookState>("closed-front-centered");
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [bookScale, setBookScale] = useState(1);
   const [shellVisible, setShellVisible] = useState(false);
   const [shellRotation, setShellRotation] = useState(0);
@@ -111,8 +112,10 @@ export function BookSpike() {
     const adapter = createPageFlipAdapter(host);
     adapterRef.current = adapter;
     adapter.mount(TASK1_PAGES);
+    setCurrentPageIndex(adapter.getCurrentPageIndex());
 
     adapter.on("flip", (event: { pageIndex: number }) => {
+      setCurrentPageIndex(event.pageIndex);
       if (
         stateRef.current === "open-spread" &&
         event.pageIndex === TASK1_PAGES.length - 1
@@ -126,8 +129,14 @@ export function BookSpike() {
       if (event.state !== "read") return;
 
       const pageIndex = adapter.getCurrentPageIndex();
+      setCurrentPageIndex(pageIndex);
+
       if (stateRef.current === "opening-front" && pageIndex > 0) {
         transition({ type: "FRONT_OPENED" });
+      } else if (stateRef.current === "closing-front" && pageIndex === 0) {
+        if (transition({ type: "FRONT_CLOSED" })) {
+          schedule(() => transition({ type: "FRONT_RECENTERED" }), FRONT_MOVE_MS);
+        }
       } else if (
         stateRef.current === "closing-back" &&
         pageIndex === TASK1_PAGES.length - 1
@@ -143,7 +152,7 @@ export function BookSpike() {
       engineBusyRef.current = false;
       resetPointerGesture();
     };
-  }, [clearTimers, resetPointerGesture, transition]);
+  }, [clearTimers, resetPointerGesture, schedule, transition]);
 
   const openFromFront = useCallback(() => {
     if (navigationLocked() || stateRef.current !== "closed-front-centered") return;
@@ -155,6 +164,22 @@ export function BookSpike() {
       schedule(() => adapterRef.current?.next(), FRONT_PAUSE_MS);
     }, FRONT_MOVE_MS);
   }, [clearTimers, navigationLocked, schedule, transition]);
+
+  const closeOpenedFront = useCallback(() => {
+    const adapter = adapterRef.current;
+    if (
+      navigationLocked() ||
+      stateRef.current !== "open-spread" ||
+      !adapter ||
+      adapter.getCurrentPageIndex() !== 1
+    ) {
+      return;
+    }
+
+    clearTimers();
+    if (!transition({ type: "FRONT_CLOSE_REQUEST" })) return;
+    adapter.previous("top");
+  }, [clearTimers, navigationLocked, transition]);
 
   const handleBookKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -180,6 +205,7 @@ export function BookSpike() {
         setShellRecentering(true);
         schedule(() => {
           adapterRef.current?.turnToPage(0);
+          setCurrentPageIndex(0);
           transition({ type: "RECENTER_FINISHED" });
           schedule(() => {
             setShellVisible(false);
@@ -267,8 +293,6 @@ export function BookSpike() {
             clientPointToBookPoint(host.getBoundingClientRect(), event.clientX, event.clientY),
           );
         } else {
-          // Clear PageFlip's internal touch latch without asking it to interpret
-          // the tap. The app then performs exactly one outer-edge click turn.
           adapter.cancelPointer();
           const rect = host.getBoundingClientRect();
           const corner: FlipCorner =
@@ -343,6 +367,15 @@ export function BookSpike() {
               aria-label="打开 NENE 画册封面"
               onClick={openFromFront}
               onKeyDown={handleBookKeyDown}
+            />
+          )}
+
+          {state === "open-spread" && currentPageIndex === 1 && (
+            <button
+              className="book-cover-hit book-cover-hit--opened-front"
+              type="button"
+              aria-label="合上 NENE 画册前封面"
+              onClick={closeOpenedFront}
             />
           )}
 
