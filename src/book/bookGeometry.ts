@@ -3,18 +3,19 @@ import type { BookGeometry } from "./types";
 export const DESIGN_PAGE_WIDTH = 720;
 export const DESIGN_PAGE_HEIGHT = 960;
 export const DESIGN_SPREAD_WIDTH = DESIGN_PAGE_WIDTH * 2;
-export const HARD_COVER_WIDTH = DESIGN_PAGE_WIDTH + 8;
-export const HARD_COVER_HEIGHT = DESIGN_PAGE_HEIGHT + 16;
-export const BOOK_X_RIGHT_SLOT = 364;
-export const BOOK_X_LEFT_SLOT = -364;
+export const HARD_COVER_OVERHANG = 8;
+export const HARD_COVER_WIDTH = DESIGN_PAGE_WIDTH + HARD_COVER_OVERHANG;
+export const HARD_COVER_HEIGHT = DESIGN_PAGE_HEIGHT + HARD_COVER_OVERHANG * 2;
+export const COVER_SLOT_CENTER_OFFSET = HARD_COVER_WIDTH / 2;
+export const CLOSED_FRONT_ENGINE_OFFSET = -DESIGN_PAGE_WIDTH / 2;
 export const SAFE_AREA_INSET = 24;
 export const SHADOW_SAFE_ZONE = 64;
 
-// Task 1 deliberately reserves the maximum spread plus cover/shadow safety.
-// Later page-local assets (tabs, paper stacks) must extend this bound instead
-// of creating a second viewport model.
+// The fixed open shell is the spatial source of truth. Closed-cover states are
+// local transforms inside that shell, so fit bounds do not reserve a second
+// pair of page-center slots outside the spread.
 export const TASK1_BOOK_BOUNDS = {
-  width: DESIGN_SPREAD_WIDTH + BOOK_X_RIGHT_SLOT * 2 + SHADOW_SAFE_ZONE * 2,
+  width: DESIGN_SPREAD_WIDTH + HARD_COVER_OVERHANG * 2 + SHADOW_SAFE_ZONE * 2,
   height: HARD_COVER_HEIGHT + SHADOW_SAFE_ZONE * 2,
 };
 
@@ -48,4 +49,9 @@ export function calculateBookGeometry(
     availableWidth,
     availableHeight,
   };
+}
+
+export function calculateTurnZoneWidthCss(bookScale: number): number {
+  const scaledPageWidth = DESIGN_PAGE_WIDTH * bookScale;
+  return Math.min(64, Math.max(44, scaledPageWidth * 0.08));
 }
