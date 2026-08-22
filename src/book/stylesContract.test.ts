@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const stylesPath = fileURLToPath(new URL("../styles.css", import.meta.url));
+const hardShadowPolicyPath = fileURLToPath(
+  new URL("../hardPageShadowPolicy.css", import.meta.url),
+);
 const styles = readFileSync(stylesPath, "utf8");
+const hardShadowPolicy = readFileSync(hardShadowPolicyPath, "utf8");
 
 test("PageFlip dynamic items remain absolutely positioned during a turn", () => {
   const bookPageRule = styles.match(/\.book-page\s*\{([\s\S]*?)\}/)?.[1] ?? "";
@@ -39,11 +43,11 @@ test("closing the opened front cover keeps the right base, then recenters the cl
 
 test("all hard-page gradient shadows are suppressed without touching soft-page gradients", () => {
   assert.match(
-    styles,
+    hardShadowPolicy,
     /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
   );
-  assert.doesNotMatch(styles, /\.page-flip-engine-root \.stf__outerShadow[\s\S]*?display:\s*none\s*!important/);
-  assert.doesNotMatch(styles, /\.page-flip-engine-root \.stf__innerShadow[\s\S]*?display:\s*none\s*!important/);
+  assert.doesNotMatch(hardShadowPolicy, /\.stf__outerShadow/);
+  assert.doesNotMatch(hardShadowPolicy, /\.stf__innerShadow/);
   assert.match(styles, /\.book-page--surface-kraft\.--simple \.page-surface[\s\S]*?box-shadow:/);
 });
 
