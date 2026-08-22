@@ -1,7 +1,22 @@
 /* StPageFlip renders hard-page lighting with two full-height changing gradients.
-   NENE keeps hard pages visually rigid: remove only those engine gradients.
-   Soft-page engine gradients and non-gradient book-surface shadows stay intact. */
+   NENE keeps hard pages visually rigid: suppress those engine gradients while
+   retaining an ordinary rigid-page drop shadow on the moving hard surface.
+   Soft-page engine gradients remain completely untouched. */
 .page-flip-engine-root .stf__hardShadow,
 .page-flip-engine-root .stf__hardInnerShadow {
   display: none !important;
+}
+
+/* Moving hard pages keep a normal page-shaped shadow. This follows the rigid
+   page itself and does not create a full-height changing gradient across the
+   opposite side of the spread. */
+.page-flip-engine-root .book-page--hard:not(.--simple) .page-surface {
+  box-shadow: 0 18px 34px rgba(41, 35, 28, .12);
+}
+
+/* Kraft hard faces also retain their thin material edge while moving. */
+.page-flip-engine-root .book-page--hard.book-page--surface-kraft:not(.--simple) .page-surface {
+  box-shadow:
+    inset 0 0 0 1px rgba(157, 127, 92, .24),
+    0 18px 34px rgba(41, 35, 28, .12);
 }
