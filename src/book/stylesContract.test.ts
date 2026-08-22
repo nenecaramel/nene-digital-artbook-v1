@@ -41,16 +41,15 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
-test("hard-page gradient wash is removed while outer-shadow geometry stays dynamic", () => {
-  const innerRule = hardShadowPolicy.match(/\.page-flip-engine-root \.stf__hardInnerShadow\s*\{([\s\S]*?)\}/)?.[1] ?? "";
-  const outerRule = hardShadowPolicy.match(/\.page-flip-engine-root \.stf__hardShadow\s*\{([\s\S]*?)\}/)?.[1] ?? "";
-
-  assert.match(innerRule, /display:\s*none\s*!important/);
-  assert.match(outerRule, /background:\s*transparent\s*!important/);
-  assert.match(outerRule, /box-shadow:\s*inset -30px 0 30px -28px rgba\(41, 35, 28, \.28\)\s*!important/);
-  assert.doesNotMatch(outerRule, /width:/);
-  assert.doesNotMatch(outerRule, /transform:/);
-  assert.doesNotMatch(outerRule, /left:/);
+test("hard-page engine gradients stay fully off while an independent ordinary cast shadow remains", () => {
+  assert.match(
+    hardShadowPolicy,
+    /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
+  );
+  const castRule = hardShadowPolicy.match(/\.page-flip-engine-root \.nene-hard-cast-shadow\s*\{([\s\S]*?)\}/)?.[1] ?? "";
+  assert.match(castRule, /background:\s*transparent/);
+  assert.match(castRule, /box-shadow:\s*0 18px 34px rgba\(41, 35, 28, \.12\)/);
+  assert.doesNotMatch(castRule, /linear-gradient/);
   assert.match(
     hardShadowPolicy,
     /\.book-page--surface-kraft:not\(\.--simple\)[\s\S]*?\.page-surface\s*\{[\s\S]*?inset 0 0 0 1px/,
