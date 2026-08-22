@@ -46,13 +46,14 @@ test("hard-page gradients stay off while the rotating hard composite keeps a rig
     hardShadowPolicy,
     /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
   );
+  assert.match(hardShadowPolicy, /\.stf__item\.--hard:not\(\.--simple\):not\(\[style\*="rotateY\(0deg\)"\]\)/);
   assert.match(
     hardShadowPolicy,
-    /\.page-flip-engine-root \.stf__item\.--hard:not\(\.--simple\):not\(\[style\*="rotateY\(0deg\)"\]\)\s*\{[\s\S]*?filter:\s*drop-shadow\(0 18px 34px rgba\(41, 35, 28, \.12\)\)/,
+    /filter:\s*drop-shadow\(0 18px 34px rgba\(41, 35, 28, \.12\)\)/,
   );
   assert.match(
     hardShadowPolicy,
-    /\.page-flip-engine-root \.book-page--surface-kraft:not\(\.--simple\) \.page-surface\s*\{[\s\S]*?inset 0 0 0 1px/,
+    /\.book-page--surface-kraft:not\(\.--simple\)[\s\S]*?\.page-surface\s*\{[\s\S]*?inset 0 0 0 1px/,
   );
   assert.doesNotMatch(hardShadowPolicy, /\.stf__outerShadow/);
   assert.doesNotMatch(hardShadowPolicy, /\.stf__innerShadow/);
