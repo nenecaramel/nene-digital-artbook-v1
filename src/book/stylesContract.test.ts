@@ -22,11 +22,12 @@ test("open spread keeps both 728x976 hard-cover bases below the 720x960 paper", 
 });
 
 test("terminal hard turn keeps the stationary right base hidden through its completed frame", () => {
-  assert.match(
-    styles,
-    /:has\(\.book-page--back-cover-outer\[style\*="display: block"\]\)::after[\s\S]*?visibility:\s*hidden;/,
-  );
-  assert.doesNotMatch(styles, /book-page--back-cover-outer:not\(\.--simple\)/);
+  const terminalBaseRule =
+    styles.match(
+      /\.book-frame--open-spread:has\(\.book-page--back-cover-outer\[style\*="display: block"\]\)::after\s*\{[\s\S]*?\}/,
+    )?.[0] ?? "";
+  assert.match(terminalBaseRule, /visibility:\s*hidden/);
+  assert.doesNotMatch(terminalBaseRule, /:not\(\.--simple\)/);
 });
 
 test("closing the opened front cover keeps the right base, then recenters the closed book", () => {
