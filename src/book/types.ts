@@ -1,10 +1,22 @@
 export type PageDensity = "hard" | "soft";
+export type PageSurface = "paper" | "kraft";
+
+export type SpikePageRole =
+  | "front-cover-outer"
+  | "front-cover-inner"
+  | "title-recto"
+  | "title-verso"
+  | "soft"
+  | "final-soft-blank"
+  | "back-cover-inner"
+  | "back-cover-outer";
 
 export type SpikePage = {
   id: string;
   label: string;
   density: PageDensity;
-  role: "front-cover" | "title" | "soft" | "final-soft-blank" | "back-cover";
+  surface: PageSurface;
+  role: SpikePageRole;
 };
 
 export type BookState =
@@ -12,6 +24,8 @@ export type BookState =
   | "moving-to-right-slot"
   | "opening-front"
   | "open-spread"
+  | "closing-front"
+  | "moving-front-to-center"
   | "closing-back"
   | "closed-back-left"
   | "rotating-to-right"

@@ -53,91 +53,162 @@ button {
   height: 976px;
   transform-origin: center center;
   transform-style: preserve-3d;
-  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
-  will-change: transform;
 }
 
-.book-frame--open-spread,
-.book-frame--closed-back-left,
-.book-frame--closing-back,
-.book-frame--rotating-to-right {
-  transition-duration: 0ms;
-}
-
-.book-shadow {
+/* The open book always sits inside its two real hard covers. PageFlip only
+   owns the moving paper/cover faces; these bases keep the physical shell from
+   disappearing when a cover page leaves the engine's active spread. */
+.book-frame--opening-front::after,
+.book-frame--closing-front::after,
+.book-frame--open-spread::before,
+.book-frame--open-spread::after {
   position: absolute;
-  top: 8px;
-  left: 0;
-  width: 1440px;
+  top: 0;
+  z-index: 0;
+  width: 728px;
   height: 976px;
   border-radius: 4px;
-  box-shadow: 0 28px 58px rgba(41, 35, 28, .18), 0 8px 18px rgba(41, 35, 28, .1);
   pointer-events: none;
+  content: "";
+  background: #b79a72;
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
 }
 
-.book-frame--closed-front-centered .book-shadow,
-.book-frame--moving-to-right-slot .book-shadow {
-  left: 356px;
-  width: 728px;
+/* Left/front cover: outer fore-edge extends 8px beyond the 720px paper while
+   the spine stays flush at the center gutter. */
+.book-frame--open-spread::before {
+  left: -8px;
 }
 
-.book-frame--closed-back-left .book-shadow {
-  width: 728px;
+/* Right/back cover: present underneath the title and every right paper stack,
+   including while the final soft page uncovers the inside back cover. It also
+   remains while the opened front cover closes back across the spread. */
+.book-frame--opening-front::after,
+.book-frame--closing-front::after,
+.book-frame--open-spread::after {
+  left: 720px;
+}
+
+/* Keep the stationary right hard-cover base hidden for every frame in which
+   the real terminal cover is rendered, including its final --simple frame.
+   Otherwise the pseudo base reappears for one paint and flashes kraft on the
+   right just before React advances the terminal state. */
+.book-frame--open-spread:has(.book-page--back-cover-outer[style*="display: block"])::after {
+  visibility: hidden;
 }
 
 .book-live {
   position: absolute;
   top: 8px;
   left: 0;
+  z-index: 2;
   width: 1440px;
   height: 960px;
+  transform: translateX(0);
   transform-style: preserve-3d;
+  transition: none;
   touch-action: none;
+  will-change: transform;
+}
+
+.book-frame--closed-front-centered .book-live {
+  transform: translateX(-364px);
+}
+
+.book-frame--moving-to-right-slot .book-live {
+  transform: translateX(0);
+  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
+}
+
+/* Reverse of the opening translation: the front cover has already completed
+   its hard turn into the right slot before this whole closed book moves back
+   to the centered closed-front position. */
+.book-frame--moving-front-to-center .book-live {
+  transform: translateX(-364px);
+  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
 }
 
 .book-live--hidden {
   visibility: hidden;
 }
 
-.book-frame--closed-back-left .book-live {
-  clip-path: inset(0 50% 0 0);
-  -webkit-clip-path: inset(0 50% 0 0);
+.page-flip-engine-root,
+.page-flip-engine-root.stf__parent,
+.page-flip-engine-root .stf__wrapper,
+.page-flip-engine-root .stf__block {
+  width: 1440px !important;
+  height: 960px !important;
+  overflow: visible !important;
 }
 
-.book-live .stf__parent {
-  overflow: visible;
-}
-
-.book-page {
+.page-flip-engine-root .stf__wrapper {
   position: relative;
-  display: grid;
-  place-items: center;
+}
+
+/* StPageFlip rewrites top/left/transform on this node every frame. It must
+   stay in the same absolute positioning model used by .stf__item. */
+.book-page {
+  position: absolute;
   width: 720px;
   height: 960px;
-  overflow: hidden;
+  overflow: visible;
   color: #28241f;
-  background: #f7f4ec;
+  background: transparent;
   isolation: isolate;
 }
 
-.book-page::after {
+.page-surface {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  opacity: .17;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
   pointer-events: none;
-  content: "";
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
+  background: #f7f4ec;
 }
 
-.book-page--hard {
+.book-page--surface-paper .page-surface {
+  background: #f7f4ec;
+}
+
+.book-page--surface-kraft .page-surface {
   background: #b79a72;
-  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .28), inset -11px 0 0 rgba(157, 127, 92, .22);
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
 }
 
-.book-page--hard::after {
-  opacity: .22;
+/* Static closed cover gets the book-level depth shadow. During a hard turn the
+   library owns the animated hard shadow, so the same page does not cast a
+   second competing moving shadow. */
+.book-page--surface-kraft.--simple .page-surface {
+  box-shadow:
+    inset 0 0 0 1px rgba(157, 127, 92, .24),
+    0 18px 34px rgba(41, 35, 28, .12);
+}
+
+/* Once open, the persistent hard-cover bases are the structural bottom layer;
+   a static kraft engine face above them should not add a second drop shadow. */
+.book-frame--open-spread .book-page--surface-kraft.--simple .page-surface {
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
+}
+
+/* Cover faces are physically 8px larger at top, bottom and fore-edge while
+   the spine edge remains flush with the 720×960 page geometry. */
+.book-page--front-cover-outer .page-surface,
+.book-page--back-cover-inner .page-surface {
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  left: 0;
+  border-radius: 4px;
+}
+
+.book-page--front-cover-inner .page-surface,
+.book-page--back-cover-outer .page-surface {
+  top: -8px;
+  right: 0;
+  bottom: -8px;
+  left: -8px;
+  border-radius: 4px;
 }
 
 .page-cover-title,
@@ -158,15 +229,22 @@ button {
   right: 56px;
   bottom: 56px;
   font-size: 14px;
+  letter-spacing: .12em;
+}
+
+.book-page--title-recto .page-surface {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
 }
 
 .page-title-mark {
-  margin-top: -16px;
   font-size: 40px;
 }
 
 .page-title-year {
-  margin-top: -260px;
   font-size: 16px;
   font-weight: 400;
 }
@@ -174,7 +252,7 @@ button {
 .book-cover-hit {
   position: absolute;
   z-index: 20;
-  top: 8px;
+  top: 0;
   width: 728px;
   height: 976px;
   padding: 0;
@@ -192,80 +270,103 @@ button {
   left: calc(50% - 364px);
 }
 
-.book-cover-hit--back {
-  left: 0;
+/* On the first stable spread the left hard board is the opened front cover.
+   Its whole body closes the book; the page edge is not a second interaction
+   target in this state. */
+.book-cover-hit--opened-front {
+  left: -8px;
 }
 
-.front-shell {
+.book-cover-hit--back {
+  left: -8px;
+}
+
+.closed-shell-track {
   position: absolute;
-  top: 8px;
-  left: calc(50% - 364px);
-  z-index: 15;
-  display: grid;
-  place-items: start center;
+  z-index: 30;
+  top: 0;
+  left: -8px;
   width: 728px;
   height: 976px;
-  color: #28241f;
-  background: #b79a72;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .28), inset -11px 0 0 rgba(157, 127, 92, .22);
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
+  will-change: transform;
 }
 
-.front-shell::after {
+/* The reset shell is a thin physical book, not two kraft rectangles occupying
+   the same plane. Its faces sit on opposite sides of a recessed white page
+   block, so the 90deg phase exposes paper rather than a kraft box. */
+.closed-shell {
+  --closed-book-depth: 24px;
+  --closed-book-half-depth: 12px;
   position: absolute;
   inset: 0;
-  opacity: .22;
-  pointer-events: none;
-  content: "";
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
-}
-
-.front-shell__title {
-  z-index: 1;
-  margin-top: 120px;
-  font-size: 52px;
-  font-weight: 600;
-  letter-spacing: .18em;
-}
-
-.closed-shell {
-  position: absolute;
-  top: 8px;
-  left: calc(50% - 364px);
   width: 728px;
   height: 976px;
-  z-index: 30;
   transform-origin: 100% 50%;
   transform-style: preserve-3d;
-  backface-visibility: hidden;
   transition: transform 900ms cubic-bezier(.2,.7,.2,1);
-  box-shadow: 0 28px 58px rgba(41, 35, 28, .18), 0 8px 18px rgba(41, 35, 28, .1);
+  will-change: transform;
+}
+
+/* Fore-edge page block. It is inset 8px from the hard cover on the outer edge,
+   top and bottom, and spans the depth between the two cover boards. Thin kraft
+   lips at each depth edge represent the cover boards around the white paper. */
+.closed-shell::before {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: var(--closed-book-depth);
+  height: 960px;
+  transform: translateZ(calc(var(--closed-book-half-depth) * -1)) rotateY(-90deg);
+  transform-origin: 0 50%;
+  content: "";
+  background:
+    linear-gradient(
+      to right,
+      #9d7f5c 0 3px,
+      #f7f4ec 3px 21px,
+      #9d7f5c 21px 24px
+    );
+  box-shadow: inset 0 0 0 1px rgba(117, 109, 99, .12);
+  backface-visibility: visible;
 }
 
 .closed-shell__face {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  overflow: hidden;
   color: #28241f;
   background: #b79a72;
+  border-radius: 4px;
   backface-visibility: hidden;
-  font-size: 52px;
-  font-weight: 600;
-  letter-spacing: .18em;
-}
-
-.closed-shell__face--front {
-  transform: rotateY(180deg);
+  -webkit-backface-visibility: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(157, 127, 92, .24),
+    0 28px 58px rgba(41, 35, 28,.18),
+    0 8px 18px rgba(41, 35, 28, .10);
 }
 
 .closed-shell__face--back {
-  justify-content: end;
-  align-items: end;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
   padding: 0 56px 56px;
+  transform: translateZ(var(--closed-book-half-depth));
   font-size: 14px;
+  font-weight: 500;
   letter-spacing: .12em;
+}
+
+.closed-shell__face--front {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 120px;
+  transform: rotateY(180deg) translateZ(var(--closed-book-half-depth));
+  font-size: 52px;
+  font-weight: 600;
+  letter-spacing: .18em;
 }
 
 .book-status {
@@ -284,8 +385,9 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .book-frame,
+  .book-live,
+  .closed-shell-track,
   .closed-shell {
-    transition-duration: 1ms;
+    transition-duration: 1ms !important;
   }
 }

@@ -3,6 +3,11 @@ declare module "page-flip" {
     data: number | string | boolean | object | null;
   };
 
+  type PageFlipPoint = {
+    x: number;
+    y: number;
+  };
+
   export class PageFlip {
     constructor(host: HTMLElement, settings: Record<string, unknown>);
     loadFromHTML(items: NodeListOf<HTMLElement> | HTMLElement[]): void;
@@ -10,6 +15,10 @@ declare module "page-flip" {
     flipPrev(corner?: string): void;
     turnToPage(pageIndex: number): void;
     getCurrentPageIndex(): number;
+    getPageCount(): number;
+    startUserTouch(point: PageFlipPoint): void;
+    userMove(point: PageFlipPoint, isTouch: boolean): void;
+    userStop(point: PageFlipPoint, isSwipe?: boolean): void;
     on(event: string, callback: (event: PageFlipEvent) => void): PageFlip;
     off(event: string): void;
     destroy(): void;

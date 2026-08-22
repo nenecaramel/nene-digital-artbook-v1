@@ -6,11 +6,17 @@ type PageFlipInstance = InstanceType<typeof pageFlipModule.PageFlip>;
 
 type PageFlipEventName = "flip" | "changeState";
 type PageFlipHandler = ((event: AdapterFlipEvent) => void) | ((event: AdapterStateEvent) => void);
+export type BookPoint = { x: number; y: number };
+export type FlipCorner = "top" | "bottom";
 
 export type PageFlipAdapter = {
   mount(pages: readonly SpikePage[]): void;
-  next(): void;
-  previous(): void;
+  next(corner?: FlipCorner): void;
+  previous(corner?: FlipCorner): void;
+  startPointer(point: BookPoint): void;
+  movePointer(point: BookPoint, isTouch: boolean): void;
+  endPointer(point: BookPoint): void;
+  cancelPointer(): void;
   turnToPage(pageIndex: number): void;
   getCurrentPageIndex(): number;
   on(event: PageFlipEventName, handler: PageFlipHandler): void;
@@ -20,23 +26,31 @@ export type PageFlipAdapter = {
 const PAGE_FLIP_OPTIONS = {
   width: 720,
   height: 960,
-  size: "stretch",
-  minWidth: 240,
-  maxWidth: 1440,
-  minHeight: 320,
-  maxHeight: 1920,
+  size: "fixed",
+  autoSize: false,
   maxShadowOpacity: 0.2,
   showCover: true,
   usePortrait: false,
+  useMouseEvents: false,
   mobileScrollSupport: false,
   flippingTime: 800,
   drawShadow: true,
-  showPageCorners: true,
-  // Keep gutter/page-middle taps inert. Corner/drag gestures remain active;
-  // this prevents the library's whole-page click shortcut from violating the
-  // book's outer-edge-only tap contract.
+  showPageCorners: false,
   disableFlipByClick: true,
 };
+
+function pageMarkup(page: SpikePage): string {
+  if (page.role === "front-cover-outer") {
+    return '<span class="page-cover-title">NENE</span>';
+  }
+  if (page.role === "back-cover-outer") {
+    return '<span class="page-cover-mark">NENE</span>';
+  }
+  if (page.role === "title-recto") {
+    return '<span class="page-title-mark">NENE</span><span class="page-title-year">Task 1</span>';
+  }
+  return "";
+}
 
 export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
   const rafHost = globalThis as typeof globalThis & {
@@ -51,13 +65,8 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
   const listeners = new Map<PageFlipEventName, Set<PageFlipHandler>>();
 
   const detachInstanceListeners = () => {
-    if (instance) {
-      for (const [event, handlers] of listeners) {
-        for (const handler of handlers) {
-          instance.off(event);
-        }
-      }
-    }
+    if (!instance) return;
+    for (const event of listeners.keys()) instance.off(event);
   };
 
   const stopEngineRaf = () => {
@@ -108,8 +117,6 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
     engineRoot = null;
     destroyed = true;
 
-    // PageFlip decorates/clones its host. Clearing it here makes rebuilds
-    // deterministic and prevents stale page DOM from becoming a second book.
     host.replaceChildren();
     listeners.clear();
   };
@@ -119,20 +126,25 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
       destroy();
       const pageNodes = pages.map((page) => {
         const node = document.createElement("article");
-        node.className = `book-page book-page--${page.density}`;
+        node.className = [
+          "book-page",
+          `book-page--${page.density}`,
+          `book-page--surface-${page.surface}`,
+          `book-page--${page.role}`,
+        ].join(" ");
         node.dataset.density = page.density;
         node.dataset.pageId = page.id;
         node.dataset.role = page.role;
+        node.dataset.surface = page.surface;
         node.setAttribute("aria-label", page.label);
-        node.innerHTML = page.role === "front-cover"
-          ? '<span class="page-cover-title">NENE</span>'
-          : page.role === "back-cover"
-            ? '<span class="page-cover-mark">NENE</span>'
-            : page.role === "title"
-              ? '<span class="page-title-mark">NENE</span><span class="page-title-year">Task 1</span>'
-              : '';
+
+        const surface = document.createElement("div");
+        surface.className = "page-surface";
+        surface.innerHTML = pageMarkup(page);
+        node.append(surface);
         return node;
       });
+
       engineRoot = document.createElement("div");
       engineRoot.className = "page-flip-engine-root";
       host.append(engineRoot);
@@ -143,21 +155,43 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
         instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
       });
       destroyed = false;
-
-      for (const [event, handlers] of listeners) {
-        for (const handler of handlers) {
-          attachListener(event, handler);
-        }
+    },
+    next(corner = "top") {
+      if (
+        !destroyed &&
+        instance &&
+        instance.getCurrentPageIndex() < instance.getPageCount() - 1
+      ) {
+        instance.flipNext(corner);
       }
     },
-    next() {
-      if (!destroyed) instance?.flipNext();
+    previous(corner = "top") {
+      if (!destroyed && instance && instance.getCurrentPageIndex() >= 1) {
+        instance.flipPrev(corner);
+      }
     },
-    previous() {
-      if (!destroyed) instance?.flipPrev();
+    startPointer(point) {
+      if (!destroyed) instance?.startUserTouch(point);
+    },
+    movePointer(point, isTouch) {
+      if (!destroyed) instance?.userMove(point, isTouch);
+    },
+    endPointer(point) {
+      if (!destroyed) instance?.userStop(point, false);
+    },
+    cancelPointer() {
+      if (!destroyed) {
+        // A centered point is outside PageFlip's corner-only click region. With
+        // disableFlipByClick=true this clears the internal touch latch without
+        // creating a second click path.
+        instance?.userStop({ x: 720, y: 480 }, false);
+      }
     },
     turnToPage(pageIndex) {
-      if (!destroyed) instance?.turnToPage(pageIndex);
+      if (!destroyed && instance) {
+        const last = Math.max(0, instance.getPageCount() - 1);
+        instance.turnToPage(Math.min(last, Math.max(0, pageIndex)));
+      }
     },
     getCurrentPageIndex() {
       return instance?.getCurrentPageIndex() ?? 0;

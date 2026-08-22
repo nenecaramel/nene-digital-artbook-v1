@@ -1,15 +1,47 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { calculateBookGeometry, BOOK_X_LEFT_SLOT, BOOK_X_RIGHT_SLOT } from "./book/bookGeometry";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import {
+  COVER_SLOT_CENTER_OFFSET,
+  calculateBookGeometry,
+  calculateTurnZoneWidthCss,
+  clientPointToBookPoint,
+} from "./book/bookGeometry";
 import { isBookLocked, reduceBookState } from "./book/bookStateMachine";
-import { createPageFlipAdapter, type PageFlipAdapter } from "./book/pageFlipAdapter";
+import { createPageFlipAdapter, type FlipCorner, type PageFlipAdapter } from "./book/pageFlipAdapter";
 import { TASK1_PAGES } from "./book/task1Pages";
 import type { BookState } from "./book/types";
 
 const FRONT_MOVE_MS = 420;
 const FRONT_PAUSE_MS = 80;
-const TURN_MS = 800;
 const ROTATE_MS = 900;
 const RECENTER_MS = 420;
+const POINTER_DRAG_THRESHOLD = 5;
+
+type PointerSide = "previous" | "next";
+type PointerGesture = {
+  active: boolean;
+  pointerId: number | null;
+  side: PointerSide | null;
+  startX: number;
+  startY: number;
+  moved: boolean;
+};
+
+const EMPTY_POINTER_GESTURE: PointerGesture = {
+  active: false,
+  pointerId: null,
+  side: null,
+  startX: 0,
+  startY: 0,
+  moved: false,
+};
 
 function stateLabel(state: BookState): string {
   return state.replaceAll("-", " ");
@@ -20,13 +52,16 @@ export function BookSpike() {
   const hostRef = useRef<HTMLDivElement>(null);
   const adapterRef = useRef<PageFlipAdapter | null>(null);
   const timersRef = useRef<number[]>([]);
+  const stateRef = useRef<BookState>("closed-front-centered");
+  const engineBusyRef = useRef(false);
+  const pointerGestureRef = useRef<PointerGesture>({ ...EMPTY_POINTER_GESTURE });
+
   const [state, setState] = useState<BookState>("closed-front-centered");
-  const [bookX, setBookX] = useState(0);
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [bookScale, setBookScale] = useState(1);
   const [shellVisible, setShellVisible] = useState(false);
   const [shellRotation, setShellRotation] = useState(0);
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const [shellRecentering, setShellRecentering] = useState(false);
 
   const clearTimers = useCallback(() => {
     for (const timer of timersRef.current) window.clearTimeout(timer);
@@ -39,10 +74,19 @@ export function BookSpike() {
   }, []);
 
   const transition = useCallback((event: Parameters<typeof reduceBookState>[1]) => {
-    setState((current) => {
-      const next = reduceBookState(current, event);
-      return next.accepted ? next.state : current;
-    });
+    const next = reduceBookState(stateRef.current, event);
+    if (!next.accepted) return false;
+    stateRef.current = next.state;
+    setState(next.state);
+    return true;
+  }, []);
+
+  const navigationLocked = useCallback(() => {
+    return isBookLocked(stateRef.current) || engineBusyRef.current;
+  }, []);
+
+  const resetPointerGesture = useCallback(() => {
+    pointerGestureRef.current = { ...EMPTY_POINTER_GESTURE };
   }, []);
 
   useLayoutEffect(() => {
@@ -64,51 +108,78 @@ export function BookSpike() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+
     const adapter = createPageFlipAdapter(host);
     adapterRef.current = adapter;
     adapter.mount(TASK1_PAGES);
+    setCurrentPageIndex(adapter.getCurrentPageIndex());
 
     adapter.on("flip", (event: { pageIndex: number }) => {
-      const pageIndex = event.pageIndex ?? adapter.getCurrentPageIndex();
-      if (pageIndex >= TASK1_PAGES.length - 1) {
+      setCurrentPageIndex(event.pageIndex);
+      if (
+        stateRef.current === "open-spread" &&
+        event.pageIndex === TASK1_PAGES.length - 1
+      ) {
         transition({ type: "BACK_COVER_REACHED" });
-        // In HTML mode the terminal hard page already renders as the left
-        // page of a centered spread, so the cover itself is at x = -364.
-        // Applying a second left-slot translation would double-shift it.
-        setBookX(0);
-        transition({ type: "BACK_SLOT_REACHED" });
-      } else if (stateRef.current === "opening-front") {
-        setBookX(0);
-        transition({ type: "FRONT_OPENED" });
       }
     });
 
-    adapter.on("changeState", () => undefined);
+    adapter.on("changeState", (event: { state: string }) => {
+      engineBusyRef.current = event.state !== "read";
+      if (event.state !== "read") return;
+
+      const pageIndex = adapter.getCurrentPageIndex();
+      setCurrentPageIndex(pageIndex);
+
+      if (stateRef.current === "opening-front" && pageIndex > 0) {
+        transition({ type: "FRONT_OPENED" });
+      } else if (stateRef.current === "closing-front" && pageIndex === 0) {
+        if (transition({ type: "FRONT_CLOSED" })) {
+          schedule(() => transition({ type: "FRONT_RECENTERED" }), FRONT_MOVE_MS);
+        }
+      } else if (
+        stateRef.current === "closing-back" &&
+        pageIndex === TASK1_PAGES.length - 1
+      ) {
+        transition({ type: "BACK_SLOT_REACHED" });
+      }
+    });
 
     return () => {
       clearTimers();
       adapter.destroy();
       adapterRef.current = null;
+      engineBusyRef.current = false;
+      resetPointerGesture();
     };
-  }, [clearTimers, schedule, transition]);
+  }, [clearTimers, resetPointerGesture, schedule, transition]);
 
   const openFromFront = useCallback(() => {
-    if (isBookLocked(state)) return;
-    if (state === "closed-front-centered") {
-      clearTimers();
-      transition({ type: "OPEN_REQUEST" });
-      setBookX(BOOK_X_RIGHT_SLOT);
-      schedule(() => {
-        transition({ type: "FRONT_SLOT_REACHED" });
-        schedule(() => adapterRef.current?.next(), FRONT_PAUSE_MS);
-      }, FRONT_MOVE_MS);
-    } else if (state === "closed-back-left") {
-      clearTimers();
-      transition({ type: "OPEN_REQUEST" });
-      schedule(() => adapterRef.current?.previous(), 0);
-      schedule(() => transition({ type: "FRONT_OPENED" }), TURN_MS);
+    if (navigationLocked() || stateRef.current !== "closed-front-centered") return;
+
+    clearTimers();
+    transition({ type: "OPEN_REQUEST" });
+    schedule(() => {
+      transition({ type: "FRONT_SLOT_REACHED" });
+      schedule(() => adapterRef.current?.next(), FRONT_PAUSE_MS);
+    }, FRONT_MOVE_MS);
+  }, [clearTimers, navigationLocked, schedule, transition]);
+
+  const closeOpenedFront = useCallback(() => {
+    const adapter = adapterRef.current;
+    if (
+      navigationLocked() ||
+      stateRef.current !== "open-spread" ||
+      !adapter ||
+      adapter.getCurrentPageIndex() !== 1
+    ) {
+      return;
     }
-  }, [clearTimers, schedule, state, transition]);
+
+    clearTimers();
+    if (!transition({ type: "FRONT_CLOSE_REQUEST" })) return;
+    adapter.previous("top");
+  }, [clearTimers, navigationLocked, transition]);
 
   const handleBookKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -118,33 +189,148 @@ export function BookSpike() {
   }, [openFromFront]);
 
   const handleTerminalBody = useCallback(() => {
-    if (state !== "closed-back-left") return;
-    transition({ type: "RESET" });
+    if (navigationLocked() || stateRef.current !== "closed-back-left") return;
+
+    clearTimers();
+    if (!transition({ type: "RESET" })) return;
+
     setShellVisible(true);
     setShellRotation(0);
+    setShellRecentering(false);
+
     schedule(() => setShellRotation(180), 16);
     schedule(() => {
       transition({ type: "ROTATE_FINISHED" });
-      setBookX(BOOK_X_LEFT_SLOT);
       schedule(() => {
-        // Reset the hidden live engine only after the shell has covered it and
-        // the rotate/recenter route has finished.
-        adapterRef.current?.turnToPage(0);
-        setBookX(0);
-        transition({ type: "RECENTER_FINISHED" });
-        schedule(() => setShellVisible(false), 0);
-      }, RECENTER_MS);
+        setShellRecentering(true);
+        schedule(() => {
+          adapterRef.current?.turnToPage(0);
+          setCurrentPageIndex(0);
+          transition({ type: "RECENTER_FINISHED" });
+          schedule(() => {
+            setShellVisible(false);
+            setShellRotation(0);
+            setShellRecentering(false);
+          }, 16);
+        }, RECENTER_MS);
+      }, FRONT_PAUSE_MS);
     }, ROTATE_MS + 16);
-  }, [schedule, state, transition]);
+  }, [clearTimers, navigationLocked, schedule, transition]);
+
+  const handlePointerDownCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (navigationLocked() || stateRef.current !== "open-spread") return;
+
+    const host = hostRef.current;
+    const adapter = adapterRef.current;
+    if (!host || !adapter) return;
+
+    const rect = host.getBoundingClientRect();
+    const zoneWidth = calculateTurnZoneWidthCss(bookScale);
+    let side: PointerSide | null = null;
+
+    if (event.clientX <= rect.left + zoneWidth) side = "previous";
+    else if (event.clientX >= rect.right - zoneWidth) side = "next";
+    if (!side) return;
+
+    pointerGestureRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      side,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
+
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is an enhancement; the gesture still works while the
+      // pointer remains over the book.
+    }
+
+    adapter.startPointer(clientPointToBookPoint(rect, event.clientX, event.clientY));
+    event.preventDefault();
+  }, [bookScale, navigationLocked]);
+
+  const handlePointerMoveCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = pointerGestureRef.current;
+    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+
+    const host = hostRef.current;
+    const adapter = adapterRef.current;
+    if (!host || !adapter) return;
+
+    if (
+      !gesture.moved &&
+      Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >
+        POINTER_DRAG_THRESHOLD
+    ) {
+      gesture.moved = true;
+    }
+
+    if (gesture.moved) {
+      adapter.movePointer(
+        clientPointToBookPoint(host.getBoundingClientRect(), event.clientX, event.clientY),
+        event.pointerType === "touch",
+      );
+      event.preventDefault();
+    }
+  }, []);
+
+  const finishPointerGesture = useCallback((event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const gesture = pointerGestureRef.current;
+    if (!gesture.active || gesture.pointerId !== event.pointerId) return;
+
+    const host = hostRef.current;
+    const adapter = adapterRef.current;
+
+    try {
+      if (host && adapter) {
+        if (cancelled) {
+          adapter.cancelPointer();
+        } else if (gesture.moved) {
+          adapter.endPointer(
+            clientPointToBookPoint(host.getBoundingClientRect(), event.clientX, event.clientY),
+          );
+        } else {
+          adapter.cancelPointer();
+          const rect = host.getBoundingClientRect();
+          const corner: FlipCorner =
+            event.clientY < rect.top + rect.height / 2 ? "top" : "bottom";
+          if (gesture.side === "previous") adapter.previous(corner);
+          else if (gesture.side === "next") adapter.next(corner);
+        }
+      }
+    } finally {
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // Ignore capture cleanup on browsers that already released it.
+      }
+      resetPointerGesture();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, [resetPointerGesture]);
+
+  const handlePointerUpCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    finishPointerGesture(event, false);
+  }, [finishPointerGesture]);
+
+  const handlePointerCancelCapture = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    finishPointerGesture(event, true);
+  }, [finishPointerGesture]);
 
   useEffect(() => {
     const handleWindowKeyboardNavigation = (event: WindowEventMap["keydown"]) => {
-      if (isBookLocked(state)) return;
-      if (event.key === "ArrowRight" && state === "open-spread") {
+      if (navigationLocked() || stateRef.current !== "open-spread") return;
+
+      if (event.key === "ArrowRight") {
         event.preventDefault();
         adapterRef.current?.next();
-      }
-      if (event.key === "ArrowLeft" && state === "open-spread") {
+      } else if (event.key === "ArrowLeft") {
         event.preventDefault();
         adapterRef.current?.previous();
       }
@@ -152,11 +338,7 @@ export function BookSpike() {
 
     window.addEventListener("keydown", handleWindowKeyboardNavigation);
     return () => window.removeEventListener("keydown", handleWindowKeyboardNavigation);
-  }, [state]);
-
-  const isFront = state === "closed-front-centered" || state === "moving-to-right-slot" || state === "opening-front";
-  const isBack = state === "closed-back-left" || state === "closing-back";
-  const showFrontShell = !shellVisible && (state === "closed-front-centered" || state === "moving-to-right-slot");
+  }, [navigationLocked]);
 
   return (
     <main className="book-app" ref={stageRef}>
@@ -165,23 +347,20 @@ export function BookSpike() {
           className={`book-frame book-frame--${state}`}
           data-book-state={state}
           data-book-scale={bookScale}
-          style={{
-            transform: `translate(-50%, -50%) translateX(${bookX * bookScale}px) scale(${bookScale})`,
-          }}
+          style={{ transform: `translate(-50%, -50%) scale(${bookScale})` }}
         >
-          <div className="book-shadow" aria-hidden="true" />
           <div
-            className={`book-live ${isFront ? "book-live--front" : ""} ${isBack ? "book-live--back" : ""} ${showFrontShell || shellVisible ? "book-live--hidden" : ""}`}
+            className={`book-live ${shellVisible ? "book-live--hidden" : ""}`}
             ref={hostRef}
             role="application"
             aria-label="空书翻页区域，使用外侧页边或键盘方向键翻页"
+            onPointerDownCapture={handlePointerDownCapture}
+            onPointerMoveCapture={handlePointerMoveCapture}
+            onPointerUpCapture={handlePointerUpCapture}
+            onPointerCancelCapture={handlePointerCancelCapture}
           />
-          {showFrontShell && (
-            <div className="front-shell" aria-hidden="true">
-              <span className="front-shell__title">NENE</span>
-            </div>
-          )}
-          {isFront && (
+
+          {state === "closed-front-centered" && (
             <button
               className="book-cover-hit book-cover-hit--front"
               type="button"
@@ -190,6 +369,16 @@ export function BookSpike() {
               onKeyDown={handleBookKeyDown}
             />
           )}
+
+          {state === "open-spread" && currentPageIndex === 1 && (
+            <button
+              className="book-cover-hit book-cover-hit--opened-front"
+              type="button"
+              aria-label="合上 NENE 画册前封面"
+              onClick={closeOpenedFront}
+            />
+          )}
+
           {state === "closed-back-left" && (
             <button
               className="book-cover-hit book-cover-hit--back"
@@ -204,18 +393,33 @@ export function BookSpike() {
               }}
             />
           )}
+
           {shellVisible && (
             <div
-              className="closed-shell"
+              className="closed-shell-track"
               aria-hidden="true"
-              style={{ transform: `translateX(${BOOK_X_LEFT_SLOT}px) rotateY(${shellRotation}deg)` }}
+              style={{
+                transform: shellRecentering
+                  ? `translateX(-${COVER_SLOT_CENTER_OFFSET}px)`
+                  : "translateX(0)",
+              }}
             >
-              <div className="closed-shell__face closed-shell__face--back">NENE</div>
-              <div className="closed-shell__face closed-shell__face--front">NENE</div>
+              <div
+                className="closed-shell"
+                style={{ transform: `rotateY(${shellRotation}deg)` }}
+              >
+                <div className="closed-shell__face closed-shell__face--back">
+                  <span>NENE</span>
+                </div>
+                <div className="closed-shell__face closed-shell__face--front">
+                  <span>NENE</span>
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
+
       <p className="book-status" data-testid="book-status" aria-live="polite">
         {stateLabel(state)}
       </p>
