@@ -41,18 +41,18 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
-test("hard-page gradients stay off while rigid-page drop shadows remain", () => {
+test("hard-page gradients stay off while the rotating hard composite keeps a rigid drop shadow", () => {
   assert.match(
     hardShadowPolicy,
     /\.page-flip-engine-root \.stf__hardShadow,\s*\.page-flip-engine-root \.stf__hardInnerShadow\s*\{[\s\S]*?display:\s*none\s*!important;/,
   );
   assert.match(
     hardShadowPolicy,
-    /\.page-flip-engine-root \.book-page--hard:not\(\.--simple\) \.page-surface\s*\{[\s\S]*?box-shadow:/,
+    /\.page-flip-engine-root \.stf__item\.--hard:not\(\.--simple\):not\(\[style\*="rotateY\(0deg\)"\]\)\s*\{[\s\S]*?filter:\s*drop-shadow\(0 18px 34px rgba\(41, 35, 28, \.12\)\)/,
   );
   assert.match(
     hardShadowPolicy,
-    /\.page-flip-engine-root \.book-page--hard\.book-page--surface-kraft:not\(\.--simple\) \.page-surface\s*\{[\s\S]*?inset 0 0 0 1px[\s\S]*?0 18px 34px/,
+    /\.page-flip-engine-root \.book-page--surface-kraft:not\(\.--simple\) \.page-surface\s*\{[\s\S]*?inset 0 0 0 1px/,
   );
   assert.doesNotMatch(hardShadowPolicy, /\.stf__outerShadow/);
   assert.doesNotMatch(hardShadowPolicy, /\.stf__innerShadow/);
