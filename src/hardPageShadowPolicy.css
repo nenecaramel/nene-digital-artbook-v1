@@ -1,19 +1,20 @@
-/* StPageFlip creates two hard-page shadow layers. The inner layer is the large
-   changing gradient that visually washes across the opposite half of the book,
-   so keep it fully suppressed. Soft-page outer/inner shadows are untouched. */
+/* PageFlip's hard-page shadow elements are full-height changing gradient areas.
+   Keep them completely out of NENE's hard-page lighting. Soft-page outer/inner
+   shadows remain untouched. */
+.page-flip-engine-root .stf__hardShadow,
 .page-flip-engine-root .stf__hardInnerShadow {
   display: none !important;
 }
 
-/* Keep StPageFlip's hard outer-shadow geometry because its dynamically updated
-   width follows the projected edge of the rigid board from the first degrees
-   of rotation through 90deg and onto the opposite side. Replace only its paint:
-   no linear gradient, just a narrow ordinary inset cast shadow at that moving
-   outer edge. Do not override width/transform/left, which are the geometry we
-   need for the shadow to remain visible before the page is nearly vertical. */
-.page-flip-engine-root .stf__hardShadow {
-  background: transparent !important;
-  box-shadow: inset -30px 0 30px -28px rgba(41, 35, 28, .28) !important;
+/* The adapter projects a separate screen-plane rectangle from the hard-page
+   hinge to its current free edge. Only an ordinary cast shadow is painted from
+   that rectangle; no expanding gradient area is ever visible. */
+.page-flip-engine-root .nene-hard-cast-shadow {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  background: transparent;
+  box-shadow: 0 18px 34px rgba(41, 35, 28, .12);
 }
 
 /* Keep the kraft material edge on the moving hard face itself. */
