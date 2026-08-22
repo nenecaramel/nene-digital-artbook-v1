@@ -1,12 +1,19 @@
-/* StPageFlip's hard-page shadow geometry is useful, but its default visual is
-   a pair of full-height linear gradients. Keep the geometry/timing and replace
-   only the paint: hard pages get a narrow ordinary cast-shadow band instead.
-   Soft-page outer/inner shadows are untouched. */
-.page-flip-engine-root .stf__hardShadow,
+/* StPageFlip creates two hard-page shadow layers. The inner layer is the large
+   changing gradient that visually washes across the opposite half of the book,
+   so keep it fully suppressed. Soft-page outer/inner shadows are untouched. */
 .page-flip-engine-root .stf__hardInnerShadow {
-  width: 18px !important;
-  background: rgba(41, 35, 28, .10) !important;
-  box-shadow: 0 4px 14px rgba(41, 35, 28, .14) !important;
+  display: none !important;
+}
+
+/* Keep StPageFlip's hard outer-shadow geometry because its dynamically updated
+   width follows the projected edge of the rigid board from the first degrees
+   of rotation through 90deg and onto the opposite side. Replace only its paint:
+   no linear gradient, just a narrow ordinary inset cast shadow at that moving
+   outer edge. Do not override width/transform/left, which are the geometry we
+   need for the shadow to remain visible before the page is nearly vertical. */
+.page-flip-engine-root .stf__hardShadow {
+  background: transparent !important;
+  box-shadow: inset -30px 0 30px -28px rgba(41, 35, 28, .28) !important;
 }
 
 /* Keep the kraft material edge on the moving hard face itself. */
