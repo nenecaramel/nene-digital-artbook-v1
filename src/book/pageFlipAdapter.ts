@@ -6,11 +6,17 @@ type PageFlipInstance = InstanceType<typeof pageFlipModule.PageFlip>;
 
 type PageFlipEventName = "flip" | "changeState";
 type PageFlipHandler = ((event: AdapterFlipEvent) => void) | ((event: AdapterStateEvent) => void);
+export type BookPoint = { x: number; y: number };
+export type FlipCorner = "top" | "bottom";
 
 export type PageFlipAdapter = {
   mount(pages: readonly SpikePage[]): void;
-  next(): void;
-  previous(): void;
+  next(corner?: FlipCorner): void;
+  previous(corner?: FlipCorner): void;
+  startPointer(point: BookPoint): void;
+  movePointer(point: BookPoint, isTouch: boolean): void;
+  endPointer(point: BookPoint): void;
+  cancelPointer(): void;
   turnToPage(pageIndex: number): void;
   getCurrentPageIndex(): number;
   on(event: PageFlipEventName, handler: PageFlipHandler): void;
@@ -25,12 +31,11 @@ const PAGE_FLIP_OPTIONS = {
   maxShadowOpacity: 0.2,
   showCover: true,
   usePortrait: false,
+  useMouseEvents: false,
   mobileScrollSupport: false,
   flippingTime: 800,
   drawShadow: true,
   showPageCorners: false,
-  // PageFlip keeps drag gestures. App-level capture handlers provide the
-  // viewport-space outer-edge click contract without enabling whole-page taps.
   disableFlipByClick: true,
 };
 
@@ -112,8 +117,6 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
     engineRoot = null;
     destroyed = true;
 
-    // PageFlip removes/decorates its own root. Clear the host so a rebuild can
-    // never leave a second physical book in the DOM.
     host.replaceChildren();
     listeners.clear();
   };
@@ -153,14 +156,42 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
       });
       destroyed = false;
     },
-    next() {
-      if (!destroyed) instance?.flipNext();
+    next(corner = "top") {
+      if (
+        !destroyed &&
+        instance &&
+        instance.getCurrentPageIndex() < instance.getPageCount() - 1
+      ) {
+        instance.flipNext(corner);
+      }
     },
-    previous() {
-      if (!destroyed) instance?.flipPrev();
+    previous(corner = "top") {
+      if (!destroyed && instance && instance.getCurrentPageIndex() >= 1) {
+        instance.flipPrev(corner);
+      }
+    },
+    startPointer(point) {
+      if (!destroyed) instance?.startUserTouch(point);
+    },
+    movePointer(point, isTouch) {
+      if (!destroyed) instance?.userMove(point, isTouch);
+    },
+    endPointer(point) {
+      if (!destroyed) instance?.userStop(point, false);
+    },
+    cancelPointer() {
+      if (!destroyed) {
+        // A centered point is outside PageFlip's corner-only click region. With
+        // disableFlipByClick=true this clears the internal touch latch without
+        // creating a second click path.
+        instance?.userStop({ x: 720, y: 480 }, false);
+      }
     },
     turnToPage(pageIndex) {
-      if (!destroyed) instance?.turnToPage(pageIndex);
+      if (!destroyed && instance) {
+        const last = Math.max(0, instance.getPageCount() - 1);
+        instance.turnToPage(Math.min(last, Math.max(0, pageIndex)));
+      }
     },
     getCurrentPageIndex() {
       return instance?.getCurrentPageIndex() ?? 0;
