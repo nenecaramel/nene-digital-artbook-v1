@@ -1,0 +1,188 @@
+import * as pageFlipModule from "page-flip";
+import type { AdapterFlipEvent, AdapterStateEvent, SpikePage } from "./types";
+
+const PageFlip = pageFlipModule.PageFlip ?? pageFlipModule.default.PageFlip;
+type PageFlipInstance = InstanceType<typeof pageFlipModule.PageFlip>;
+
+type PageFlipEventName = "flip" | "changeState";
+type PageFlipHandler = ((event: AdapterFlipEvent) => void) | ((event: AdapterStateEvent) => void);
+
+export type PageFlipAdapter = {
+  mount(pages: readonly SpikePage[]): void;
+  next(): void;
+  previous(): void;
+  turnToPage(pageIndex: number): void;
+  getCurrentPageIndex(): number;
+  on(event: PageFlipEventName, handler: PageFlipHandler): void;
+  destroy(): void;
+};
+
+const PAGE_FLIP_OPTIONS = {
+  width: 720,
+  height: 960,
+  size: "stretch",
+  minWidth: 240,
+  maxWidth: 1440,
+  minHeight: 320,
+  maxHeight: 1920,
+  maxShadowOpacity: 0.2,
+  showCover: true,
+  usePortrait: false,
+  mobileScrollSupport: false,
+  flippingTime: 800,
+  drawShadow: true,
+  showPageCorners: true,
+  // Keep gutter/page-middle taps inert. Corner/drag gestures remain active;
+  // this prevents the library's whole-page click shortcut from violating the
+  // book's outer-edge-only tap contract.
+  disableFlipByClick: true,
+};
+
+export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
+  const rafHost = globalThis as typeof globalThis & {
+    requestAnimationFrame: (callback: FrameRequestCallback) => number;
+    cancelAnimationFrame: (id: number) => void;
+  };
+  let instance: PageFlipInstance | null = null;
+  let destroyed = true;
+  let engineRoot: HTMLElement | null = null;
+  let rafAlive = false;
+  const rafIds = new Set<number>();
+  const listeners = new Map<PageFlipEventName, Set<PageFlipHandler>>();
+
+  const detachInstanceListeners = () => {
+    if (instance) {
+      for (const [event, handlers] of listeners) {
+        for (const handler of handlers) {
+          instance.off(event);
+        }
+      }
+    }
+  };
+
+  const stopEngineRaf = () => {
+    rafAlive = false;
+    for (const id of rafIds) rafHost.cancelAnimationFrame(id);
+    rafIds.clear();
+  };
+
+  const withScopedRaf = (callback: () => void) => {
+    const originalRequestAnimationFrame = rafHost.requestAnimationFrame.bind(rafHost);
+    const scopedRequestAnimationFrame = (frame: FrameRequestCallback): number => {
+      if (!rafAlive) return 0;
+      let rafId = 0;
+      rafId = originalRequestAnimationFrame((time) => {
+        rafIds.delete(rafId);
+        if (!rafAlive) return;
+        const previousRequestAnimationFrame = rafHost.requestAnimationFrame;
+        rafHost.requestAnimationFrame = scopedRequestAnimationFrame;
+        try {
+          frame(time);
+        } finally {
+          rafHost.requestAnimationFrame = previousRequestAnimationFrame;
+        }
+      });
+      rafIds.add(rafId);
+      return rafId;
+    };
+
+    const previousRequestAnimationFrame = rafHost.requestAnimationFrame;
+    rafHost.requestAnimationFrame = scopedRequestAnimationFrame;
+    try {
+      callback();
+    } finally {
+      rafHost.requestAnimationFrame = previousRequestAnimationFrame;
+    }
+  };
+
+  const destroy = () => {
+    if (!instance && host.childElementCount === 0) {
+      destroyed = true;
+      return;
+    }
+
+    stopEngineRaf();
+    detachInstanceListeners();
+    instance?.destroy();
+    instance = null;
+    engineRoot = null;
+    destroyed = true;
+
+    // PageFlip decorates/clones its host. Clearing it here makes rebuilds
+    // deterministic and prevents stale page DOM from becoming a second book.
+    host.replaceChildren();
+    listeners.clear();
+  };
+
+  return {
+    mount(pages) {
+      destroy();
+      const pageNodes = pages.map((page) => {
+        const node = document.createElement("article");
+        node.className = `book-page book-page--${page.density}`;
+        node.dataset.density = page.density;
+        node.dataset.pageId = page.id;
+        node.dataset.role = page.role;
+        node.setAttribute("aria-label", page.label);
+        node.innerHTML = page.role === "front-cover"
+          ? '<span class="page-cover-title">NENE</span>'
+          : page.role === "back-cover"
+            ? '<span class="page-cover-mark">NENE</span>'
+            : page.role === "title"
+              ? '<span class="page-title-mark">NENE</span><span class="page-title-year">Task 1</span>'
+              : '';
+        return node;
+      });
+      engineRoot = document.createElement("div");
+      engineRoot.className = "page-flip-engine-root";
+      host.append(engineRoot);
+      engineRoot.append(...pageNodes);
+      instance = new PageFlip(engineRoot, PAGE_FLIP_OPTIONS);
+      rafAlive = true;
+      withScopedRaf(() => {
+        instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
+      });
+      destroyed = false;
+
+      for (const [event, handlers] of listeners) {
+        for (const handler of handlers) {
+          attachListener(event, handler);
+        }
+      }
+    },
+    next() {
+      if (!destroyed) instance?.flipNext();
+    },
+    previous() {
+      if (!destroyed) instance?.flipPrev();
+    },
+    turnToPage(pageIndex) {
+      if (!destroyed) instance?.turnToPage(pageIndex);
+    },
+    getCurrentPageIndex() {
+      return instance?.getCurrentPageIndex() ?? 0;
+    },
+    on(event, handler) {
+      const handlers = listeners.get(event) ?? new Set<PageFlipHandler>();
+      handlers.add(handler);
+      listeners.set(event, handlers);
+      if (instance && !destroyed) attachListener(event, handler);
+    },
+    destroy,
+  };
+
+  function attachListener(event: PageFlipEventName, handler: PageFlipHandler) {
+    if (!instance) return;
+    instance.on(event, (eventData: { data: number | string | boolean | object | null }) => {
+      if (event === "flip") {
+        (handler as (event: AdapterFlipEvent) => void)({
+          pageIndex: typeof eventData.data === "number" ? eventData.data : instance?.getCurrentPageIndex() ?? 0,
+        });
+      } else {
+        (handler as (event: AdapterStateEvent) => void)({
+          state: typeof eventData.data === "string" ? eventData.data : String(eventData.data),
+        });
+      }
+    });
+  }
+}

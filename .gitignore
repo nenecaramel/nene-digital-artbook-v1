@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.DS_Store
+.env
+.env.*
+*.log
+
+# Local temporary files
+.tmp/
+tmp/
+*.tmp
+*.temp
+*.swp
+
+# Local secrets and credentials
+*.local
+*.secret
+*.pem
+*.key
+*.p12
+secrets/
