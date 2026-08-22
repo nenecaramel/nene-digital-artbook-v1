@@ -11,6 +11,13 @@ export const CLOSED_FRONT_ENGINE_OFFSET = -COVER_SLOT_CENTER_OFFSET;
 export const SAFE_AREA_INSET = 24;
 export const SHADOW_SAFE_ZONE = 64;
 
+export type RectLike = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
 // The fixed open shell is the spatial source of truth. Closed-cover states are
 // local transforms inside that shell, so fit bounds do not reserve a second
 // pair of page-center slots outside the spread.
@@ -54,4 +61,17 @@ export function calculateBookGeometry(
 export function calculateTurnZoneWidthCss(bookScale: number): number {
   const scaledPageWidth = DESIGN_PAGE_WIDTH * bookScale;
   return Math.min(64, Math.max(44, scaledPageWidth * 0.08));
+}
+
+export function clientPointToBookPoint(
+  rect: RectLike,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } {
+  if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+
+  return {
+    x: ((clientX - rect.left) / rect.width) * DESIGN_SPREAD_WIDTH,
+    y: ((clientY - rect.top) / rect.height) * DESIGN_PAGE_HEIGHT,
+  };
 }
