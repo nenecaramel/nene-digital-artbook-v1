@@ -55,10 +55,49 @@ button {
   transform-style: preserve-3d;
 }
 
+/* The open book always sits inside its two real hard covers. PageFlip only
+   owns the moving paper/cover faces; these bases keep the physical shell from
+   disappearing when a cover page leaves the engine's active spread. */
+.book-frame--opening-front::after,
+.book-frame--open-spread::before,
+.book-frame--open-spread::after {
+  position: absolute;
+  top: 0;
+  z-index: 0;
+  width: 728px;
+  height: 976px;
+  border-radius: 4px;
+  pointer-events: none;
+  content: "";
+  background: #b79a72;
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
+}
+
+/* Left/front cover: outer fore-edge extends 8px beyond the 720px paper while
+   the spine stays flush at the center gutter. */
+.book-frame--open-spread::before {
+  left: -8px;
+}
+
+/* Right/back cover: present underneath the title and every right paper stack,
+   including while the final soft page uncovers the inside back cover. */
+.book-frame--opening-front::after,
+.book-frame--open-spread::after {
+  left: 720px;
+}
+
+/* When the real back cover itself begins its terminal hard turn there must not
+   be a second stationary hard board left behind on the right. StPageFlip marks
+   the actively rendered terminal page display:block and removes --simple. */
+.book-frame--open-spread:has(.book-page--back-cover-outer:not(.--simple)[style*="display: block"])::after {
+  visibility: hidden;
+}
+
 .book-live {
   position: absolute;
   top: 8px;
   left: 0;
+  z-index: 2;
   width: 1440px;
   height: 960px;
   transform: translateX(0);
@@ -132,6 +171,12 @@ button {
   box-shadow:
     inset 0 0 0 1px rgba(157, 127, 92, .24),
     0 18px 34px rgba(41, 35, 28, .12);
+}
+
+/* Once open, the persistent hard-cover bases are the structural bottom layer;
+   a static kraft engine face above them should not add a second drop shadow. */
+.book-frame--open-spread .book-page--surface-kraft.--simple .page-surface {
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
 }
 
 /* Cover faces are physically 8px larger at top, bottom and fore-edge while
@@ -229,7 +274,12 @@ button {
   will-change: transform;
 }
 
+/* The reset shell is a thin physical book, not two kraft rectangles occupying
+   the same plane. Its faces sit on opposite sides of a recessed white page
+   block, so the 90deg phase exposes paper rather than a kraft box. */
 .closed-shell {
+  --closed-book-depth: 24px;
+  --closed-book-half-depth: 12px;
   position: absolute;
   inset: 0;
   width: 728px;
@@ -238,6 +288,29 @@ button {
   transform-style: preserve-3d;
   transition: transform 900ms cubic-bezier(.2,.7,.2,1);
   will-change: transform;
+}
+
+/* Fore-edge page block. It is inset 8px from the hard cover on the outer edge,
+   top and bottom, and spans the depth between the two cover boards. Thin kraft
+   lips at each depth edge represent the cover boards around the white paper. */
+.closed-shell::before {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: var(--closed-book-depth);
+  height: 960px;
+  transform: translateZ(calc(var(--closed-book-half-depth) * -1)) rotateY(-90deg);
+  transform-origin: 0 50%;
+  content: "";
+  background:
+    linear-gradient(
+      to right,
+      #9d7f5c 0 3px,
+      #f7f4ec 3px 21px,
+      #9d7f5c 21px 24px
+    );
+  box-shadow: inset 0 0 0 1px rgba(117, 109, 99, .12);
+  backface-visibility: visible;
 }
 
 .closed-shell__face {
@@ -260,6 +333,7 @@ button {
   align-items: flex-end;
   justify-content: flex-end;
   padding: 0 56px 56px;
+  transform: translateZ(var(--closed-book-half-depth));
   font-size: 14px;
   font-weight: 500;
   letter-spacing: .12em;
@@ -270,7 +344,7 @@ button {
   align-items: flex-start;
   justify-content: center;
   padding-top: 120px;
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(var(--closed-book-half-depth));
   font-size: 52px;
   font-weight: 600;
   letter-spacing: .18em;
