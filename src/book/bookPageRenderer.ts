@@ -166,8 +166,9 @@ function renderStructuralSurface(
       break;
     case "year-divider":
       if (page.ref.type === "year-divider") {
-        const node = appendSpan(surface, "page-year-number", String(page.ref.year));
-        const slotIndex = book.indexEntries.findIndex((entry) => entry.year === page.ref.year);
+        const dividerYear = page.ref.year;
+        const node = appendSpan(surface, "page-year-number", String(dividerYear));
+        const slotIndex = book.indexEntries.findIndex((entry) => entry.year === dividerYear);
         node.style.top = `${tabSlotCenterY(Math.max(0, slotIndex))}px`;
       }
       break;
