@@ -1,5 +1,5 @@
 import * as pageFlipModule from "page-flip";
-import { buildPhysicalLeafClip, type LeafClipRole } from "./physicalLeafClip";
+import { buildPhysicalLeafFrameClip, type LeafClipRole } from "./physicalLeafClip";
 import { syncPhysicalTabFacesForFrame, type PhysicalTabFramePoint } from "./physicalTabFrameSync";
 import type {
   AdapterFlipEvent,
@@ -50,7 +50,6 @@ const TAB_VISUAL_WIDTH = 54;
 const TAB_VISUAL_HEIGHT = 30;
 
 type PhysicalLeafPage = {
-  draw: (...args: unknown[]) => void;
   getElement: () => HTMLElement;
 };
 
@@ -70,12 +69,6 @@ type PhysicalLeafRender = {
 };
 
 type PageFlipInternals = PageFlipInstance & {
-  getPageCollection: () => {
-    getPages: () => PhysicalLeafPage[];
-  };
-  getSettings: () => {
-    startZIndex: number;
-  };
   getRender: () => PhysicalLeafRender;
   getFlipController: () => PhysicalLeafFlipController;
 };
@@ -85,48 +78,36 @@ function cssNumber(node: HTMLElement, property: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function dynamicLeafRole(element: HTMLElement, startZIndex: number): LeafClipRole | null {
-  const zIndex = Number.parseInt(element.style.zIndex, 10);
-  if (zIndex === startZIndex + 5) return "flipping";
-  if (zIndex === startZIndex + 3) return "bottom";
-  return null;
-}
+function applyPhysicalLeafFrameClip(
+  page: PhysicalLeafPage | null,
+  role: LeafClipRole,
+  pageWidth: number,
+): void {
+  if (!page) return;
+  const element = page.getElement();
+  const tab = element.querySelector<HTMLElement>(".physical-tab[data-tab-id]");
+  if (!tab) return;
 
-function wrapPhysicalLeafPageDraw(page: PhysicalLeafPage, startZIndex: number): void {
-  const originalDraw = page.draw.bind(page);
-  page.draw = (...args: unknown[]) => {
-    originalDraw(...args);
+  const centerY = cssNumber(tab, "--tab-center-y");
+  const protrusion = cssNumber(tab, "--tab-protrusion");
+  if (centerY === null || protrusion === null) return;
 
-    const element = page.getElement();
-    const role = dynamicLeafRole(element, startZIndex);
-    if (!role) return;
-
-    const tab = element.querySelector<HTMLElement>(".physical-tab[data-tab-id]");
-    if (!tab) return;
-
-    const centerY = cssNumber(tab, "--tab-center-y");
-    const protrusion = cssNumber(tab, "--tab-protrusion");
-    if (centerY === null || protrusion === null) return;
-
-    const clip = buildPhysicalLeafClip(element.style.clipPath, role, {
+  const clip = buildPhysicalLeafFrameClip(
+    element.style.clipPath,
+    role,
+    {
       side: tab.dataset.side === "left" ? "left" : "right",
       centerY,
       protrusion,
       visualWidth: TAB_VISUAL_WIDTH,
       visualHeight: TAB_VISUAL_HEIGHT,
-    });
+    },
+    tab.style.visibility !== "hidden",
+    pageWidth,
+  );
 
-    element.style.clipPath = clip;
-    element.style.setProperty("-webkit-clip-path", clip);
-  };
-}
-
-function installPhysicalLeafDrawWrappers(instance: PageFlipInstance): void {
-  const internals = instance as PageFlipInternals;
-  const startZIndex = internals.getSettings().startZIndex;
-  for (const page of internals.getPageCollection().getPages()) {
-    wrapPhysicalLeafPageDraw(page, startZIndex);
-  }
+  element.style.clipPath = clip;
+  element.style.setProperty("-webkit-clip-path", clip);
 }
 
 function validRevealArea(
@@ -147,12 +128,21 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
   render.drawFrame = () => {
     originalDrawFrame();
     const calculation = flipController.getCalculation();
+    const pageWidth = render.getRect().pageWidth;
+
     syncPhysicalTabFacesForFrame(host, {
       flipping: render.flippingPage?.getElement() ?? null,
       bottom: render.bottomPage?.getElement() ?? null,
       flippingRevealArea: validRevealArea(calculation),
-      pageWidth: render.getRect().pageWidth,
+      pageWidth,
     });
+
+    // PageFlip has already restored each active soft page's original polygon
+    // for this frame. Only now, after the visible tab face is known, enlarge
+    // the matching physical leaf. A hidden moving face must not reserve a
+    // white tab-shaped paper region before the fold reaches its anchor.
+    applyPhysicalLeafFrameClip(render.flippingPage, "flipping", pageWidth);
+    applyPhysicalLeafFrameClip(render.bottomPage, "bottom", pageWidth);
   };
 }
 
@@ -277,10 +267,7 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
       withScopedRaf(() => {
         instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
       });
-      if (instance) {
-        installPhysicalLeafDrawWrappers(instance);
-        installPhysicalTabFrameSync(instance, engineRoot);
-      }
+      if (instance) installPhysicalTabFrameSync(instance, engineRoot);
       destroyed = false;
     },
     next(corner = "top") {
