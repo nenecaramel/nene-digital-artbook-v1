@@ -4,9 +4,12 @@ export const DESIGN_PAGE_WIDTH = 720;
 export const DESIGN_PAGE_HEIGHT = 960;
 export const DESIGN_SPREAD_WIDTH = DESIGN_PAGE_WIDTH * 2;
 export const HARD_COVER_OVERHANG = 8;
-export const HARD_COVER_WIDTH = DESIGN_PAGE_WIDTH + HARD_COVER_OVERHANG;
+export const HARD_COVER_FORE_EDGE_OVERHANG = 28;
+export const HARD_COVER_WIDTH = DESIGN_PAGE_WIDTH + HARD_COVER_FORE_EDGE_OVERHANG;
 export const HARD_COVER_HEIGHT = DESIGN_PAGE_HEIGHT + HARD_COVER_OVERHANG * 2;
-export const COVER_SLOT_CENTER_OFFSET = HARD_COVER_WIDTH / 2;
+// Preserve the proven Task 1 page/spine motion geometry. The extra 20px exists
+// only beyond the outer fore-edge and must not move the page-center slots.
+export const COVER_SLOT_CENTER_OFFSET = (DESIGN_PAGE_WIDTH + HARD_COVER_OVERHANG) / 2;
 export const CLOSED_FRONT_ENGINE_OFFSET = -COVER_SLOT_CENTER_OFFSET;
 export const SAFE_AREA_INSET = 24;
 export const SHADOW_SAFE_ZONE = 64;
@@ -22,7 +25,7 @@ export type RectLike = {
 // local transforms inside that shell, so fit bounds do not reserve a second
 // pair of page-center slots outside the spread.
 export const TASK1_BOOK_BOUNDS = {
-  width: DESIGN_SPREAD_WIDTH + HARD_COVER_OVERHANG * 2 + SHADOW_SAFE_ZONE * 2,
+  width: DESIGN_SPREAD_WIDTH + HARD_COVER_FORE_EDGE_OVERHANG * 2 + SHADOW_SAFE_ZONE * 2,
   height: HARD_COVER_HEIGHT + SHADOW_SAFE_ZONE * 2,
 };
 
