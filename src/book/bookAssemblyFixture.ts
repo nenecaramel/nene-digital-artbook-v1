@@ -1,0 +1,101 @@
+import type { Artwork, CompileCanonicalBookInput } from "./bookModel";
+
+function fixtureArtwork(id: string, year: number, width = 1600, height = 1200): Artwork {
+  return {
+    id,
+    pageSrc: `/fixtures/${id}-page.webp`,
+    detailSrc: `/fixtures/${id}-detail.webp`,
+    width,
+    height,
+    date: { year },
+    hidden: false,
+  };
+}
+
+export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
+  artworks: [
+    fixtureArtwork("2020-single", 2020, 1200, 1600),
+    fixtureArtwork("2020-spread-full", 2020, 2400, 1400),
+    fixtureArtwork("2020-full", 2020, 1400, 1800),
+    fixtureArtwork("2020-feature-main", 2020, 1600, 2000),
+    fixtureArtwork("2020-feature-small", 2020, 1200, 1200),
+    fixtureArtwork("2020-collage-a", 2020, 1400, 1600),
+    fixtureArtwork("2020-collage-b", 2020, 1600, 1200),
+    fixtureArtwork("2020-collage-c", 2020, 1200, 1600),
+    fixtureArtwork("2022-spread-margin", 2022, 2200, 1400),
+  ],
+  years: [
+    {
+      year: 2020,
+      layouts: [
+        {
+          id: "single",
+          layout: "single",
+          items: [{ artworkId: "2020-single" }],
+        },
+        {
+          id: "spread-full",
+          layout: "spread-full",
+          items: [{ artworkId: "2020-spread-full" }],
+        },
+        {
+          id: "full",
+          layout: "full",
+          items: [{ artworkId: "2020-full" }],
+        },
+        {
+          id: "feature-pair",
+          layout: "feature-pair",
+          items: [
+            {
+              artworkId: "2020-feature-main",
+              placement: { x: 0.08, y: 0.1, width: 0.58, height: 0.72, fit: "contain" },
+            },
+            {
+              artworkId: "2020-feature-small",
+              placement: { x: 0.7, y: 0.54, width: 0.22, height: 0.24, fit: "contain" },
+            },
+          ],
+        },
+        {
+          id: "collage",
+          layout: "collage",
+          items: [
+            {
+              artworkId: "2020-collage-a",
+              placement: { x: 0.08, y: 0.1, width: 0.42, height: 0.48, rotationDeg: -1.2, fit: "contain" },
+            },
+            {
+              artworkId: "2020-collage-b",
+              placement: { x: 0.5, y: 0.2, width: 0.38, height: 0.34, rotationDeg: 1.1, fit: "contain" },
+            },
+            {
+              artworkId: "2020-collage-c",
+              placement: { x: 0.3, y: 0.58, width: 0.34, height: 0.3, rotationDeg: -0.6, fit: "contain" },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      year: 2021,
+      layouts: [
+        {
+          id: "blank",
+          layout: "blank",
+          items: [],
+        },
+      ],
+    },
+    {
+      year: 2022,
+      layouts: [
+        {
+          id: "spread-margin",
+          layout: "spread-margin",
+          items: [{ artworkId: "2022-spread-margin" }],
+        },
+      ],
+    },
+  ],
+};
