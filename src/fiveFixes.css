@@ -1,5 +1,5 @@
 /* Isolated visual checkpoint for review items #2, #4, #8 and #10.
-   #9 is fixture/canonical tail data and lives in bookAssemblyFixture.ts.
+   #9 is canonical tail structure and lives in the compiler.
    No tab ownership, tab navigation, quick-jump or whole-book reset rules belong here. */
 
 :root {
@@ -33,12 +33,13 @@
   left: -28px;
 }
 
-/* #4 — year-divider typography no longer follows the tab slot. The renderer's
-   old inline top is intentionally overridden without touching tab logic. */
+/* #4 — every year divider uses one fixed right-page center, independent of
+   tab slot geometry. */
 .page-year-number {
   top: 50% !important;
   right: 0;
   left: 0;
+  transform: translateY(-50%);
   text-align: center;
 }
 
