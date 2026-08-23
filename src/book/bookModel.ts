@@ -67,6 +67,7 @@ export type BookPageKind =
   | "year-divider-blank"
   | "year-divider"
   | "layout"
+  | "final-soft-recto"
   | "final-soft-blank"
   | "back-cover-inner"
   | "back-cover-outer";
@@ -92,7 +93,7 @@ export type BookPage = {
   ref: BookPageRef;
 };
 
-export type LogicalAnchorKind = "title" | "index" | "year-divider" | "content" | "tail";
+export type LogicalAnchorKind = "title" | "index" | "year-divider" | "content" | "end" | "tail";
 
 export type LogicalAnchor = {
   id: string;
