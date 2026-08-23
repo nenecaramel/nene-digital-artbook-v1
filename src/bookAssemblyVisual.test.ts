@@ -25,8 +25,9 @@ test("whole-book reset keeps every tab on its own leaf depth inside the closed p
   assert.match(proxySource, /versoCanonicalPageNumber/);
   assert.match(proxySource, /closed-shell__tab-stack/);
   assert.match(proxySource, /closed-shell-tab-leaf/);
-  assert.match(proxySource, /closed-shell-tab-face--verso/);
-  assert.match(proxySource, /closed-shell-tab-face--recto/);
+  assert.match(proxySource, /closed-shell-tab-face--\$\{face\}/);
+  assert.match(proxySource, /createTabFace\(documentHost, "verso", tab\.label\)/);
+  assert.match(proxySource, /createTabFace\(documentHost, "recto", tab\.label\)/);
   assert.match(proxySource, /translateZ\(\$\{depth\}px\)/);
   assert.match(proxySource, /rotateY\(180deg\)/);
   assert.doesNotMatch(proxySource, /createShellTabFace/);
