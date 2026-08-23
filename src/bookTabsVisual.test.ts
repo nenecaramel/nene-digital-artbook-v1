@@ -61,3 +61,13 @@ test("tab visual geometry is anchored by protrusion on the owning page fore-edge
     /\.physical-tab\[data-side="left"\] \.physical-tab__visual\s*\{[^}]*left:\s*0/s,
   );
 });
+
+test("Task 12 makes INDEX YYYY END equally clickable and removes fake jump-sheet CSS", () => {
+  assert.match(
+    assemblyCss,
+    /\.physical-tab\s*\{[^}]*pointer-events:\s*auto[^}]*cursor:\s*pointer/s,
+  );
+  assert.doesNotMatch(assemblyCss, /data-tab-kind="index"[^}]*pointer-events:\s*none/s);
+  assert.doesNotMatch(assemblyCss, /data-tab-kind="final"[^}]*pointer-events:\s*none/s);
+  assert.doesNotMatch(assemblyCss, /year-jump-hint|nene-year-hint/);
+});
