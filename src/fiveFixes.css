@@ -1,0 +1,79 @@
+/* Isolated visual checkpoint for review items #2, #4, #8 and #10.
+   #9 is fixture/canonical tail data and lives in bookAssemblyFixture.ts.
+   No tab ownership, tab navigation, quick-jump or whole-book reset rules belong here. */
+
+:root {
+  /* Original hard cover overhang is 8px. Add exactly 20px at the outer
+     fore-edge while leaving the 720px paper/spine geometry untouched. */
+  --nene-hard-cover-overhang: 28px;
+  --nene-hard-cover-width: 748px;
+}
+
+/* #2 — widen only the hard kraft board away from the spine. */
+.book-page--front-cover-outer .page-surface,
+.book-page--back-cover-inner .page-surface {
+  right: -28px;
+}
+
+.book-page--front-cover-inner .page-surface,
+.book-page--back-cover-outer .page-surface {
+  left: -28px;
+}
+
+.book-frame--opening-front::after,
+.book-frame--closing-front::after,
+.book-frame--open-spread::before,
+.book-frame--open-spread::after,
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  width: var(--nene-hard-cover-width);
+}
+
+.book-frame--open-spread::before,
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  left: -28px;
+}
+
+/* #4 — year-divider typography no longer follows the tab slot. The renderer's
+   old inline top is intentionally overridden without touching tab logic. */
+.page-year-number {
+  top: 50% !important;
+  right: 0;
+  left: 0;
+  text-align: center;
+}
+
+/* #8 — a nearly imperceptible center crease. It is visual only and cannot
+   participate in hit-testing or page state. */
+.book-frame--open-spread .book-live::after {
+  position: absolute;
+  top: 0;
+  left: 720px;
+  z-index: 999;
+  width: 1px;
+  height: 960px;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    rgba(117, 109, 99, .018),
+    rgba(117, 109, 99, .042) 18%,
+    rgba(117, 109, 99, .048) 50%,
+    rgba(117, 109, 99, .042) 82%,
+    rgba(117, 109, 99, .018)
+  );
+}
+
+/* #10 — seal the outermost pixels of the inside back board with kraft. This
+   prevents the white paper behind it from appearing as a one-frame hairline
+   when the END leaf finishes its turn. */
+.book-page--back-cover-inner .page-surface::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 2px;
+  pointer-events: none;
+  content: "";
+  background: var(--nene-kraft);
+}
