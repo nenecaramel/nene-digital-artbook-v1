@@ -32,7 +32,6 @@ test("moving face stays hidden while the fold has not reached the tab anchor", (
     flipping: movingVerso.page,
     bottom: null,
     pageWidth: PAGE_WIDTH,
-    // The revealed/moved region reaches only the top 80px of the fore-edge.
     flippingRevealArea: [
       { x: 600, y: 0 },
       { x: PAGE_WIDTH, y: 0 },
@@ -57,7 +56,6 @@ test("moving face wins only after the fold reaches the tab anchor", () => {
     flipping: movingVerso.page,
     bottom: null,
     pageWidth: PAGE_WIDTH,
-    // The fold has passed the tab anchor at y=120.
     flippingRevealArea: [
       { x: 540, y: 0 },
       { x: PAGE_WIDTH, y: 0 },
@@ -117,7 +115,9 @@ test("forward settle keeps the new left simple face as winner before React parke
   const host = dom.window.document.body as unknown as HTMLElement;
   const oldRecto = owner(dom, "tab:year:2020", "recto");
   const settledVerso = owner(dom, "tab:year:2020", "verso");
+  oldRecto.page.style.display = "none";
   settledVerso.page.classList.add("book-page", "--left", "--simple");
+  settledVerso.page.style.display = "block";
   host.append(oldRecto.page, settledVerso.page);
 
   syncPhysicalTabFacesForFrame(host, {
@@ -144,6 +144,8 @@ test("reverse settle keeps the new right simple face as winner before React park
   const settledRecto = owner(dom, "tab:year:2020", "recto");
   const oldVerso = owner(dom, "tab:year:2020", "verso");
   settledRecto.page.classList.add("book-page", "--right", "--simple");
+  settledRecto.page.style.display = "block";
+  oldVerso.page.style.display = "none";
   host.append(settledRecto.page, oldVerso.page);
 
   syncPhysicalTabFacesForFrame(host, {
