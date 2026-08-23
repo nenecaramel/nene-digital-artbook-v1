@@ -1,4 +1,6 @@
 import type {
+  Artwork,
+  ArtworkPlacement,
   BookLayoutEntry,
   BookPage,
   BookPageKind,
@@ -9,6 +11,162 @@ import type {
 } from "./bookModel";
 
 type LayoutLookup = Map<string, BookLayoutEntry>;
+
+function isFiniteNumber(value: number): boolean {
+  return Number.isFinite(value);
+}
+
+function assertNormalizedRect(
+  rect: Pick<ArtworkPlacement, "x" | "y" | "width" | "height">,
+  label: string,
+): void {
+  const values = [rect.x, rect.y, rect.width, rect.height];
+  if (
+    values.some((value) => !isFiniteNumber(value)) ||
+    rect.x < 0 ||
+    rect.y < 0 ||
+    rect.width <= 0 ||
+    rect.height <= 0 ||
+    rect.x + rect.width > 1 ||
+    rect.y + rect.height > 1
+  ) {
+    throw new Error(`${label} placement bounds must stay inside normalized 0..1 coordinates`);
+  }
+}
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return leap ? 29 : 28;
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+function validateArtwork(artwork: Artwork): void {
+  if (!Number.isInteger(artwork.date.year)) {
+    throw new Error(`Artwork ${artwork.id} has an invalid date year`);
+  }
+
+  const { month, day } = artwork.date;
+  if (month !== undefined && (!Number.isInteger(month) || month < 1 || month > 12)) {
+    throw new Error(`Artwork ${artwork.id} has an invalid date month`);
+  }
+  if (day !== undefined) {
+    if (month === undefined) {
+      throw new Error(`Artwork ${artwork.id} has an invalid date precision: day requires month`);
+    }
+    if (!Number.isInteger(day) || day < 1 || day > daysInMonth(artwork.date.year, month)) {
+      throw new Error(`Artwork ${artwork.id} has an invalid date day`);
+    }
+  }
+
+  if (artwork.crop) {
+    const { x, y, width, height } = artwork.crop;
+    if (
+      [x, y, width, height].some((value) => !isFiniteNumber(value)) ||
+      x < 0 ||
+      y < 0 ||
+      width <= 0 ||
+      height <= 0 ||
+      x + width > 1 ||
+      y + height > 1
+    ) {
+      throw new Error(`Artwork ${artwork.id} has an invalid normalized crop`);
+    }
+  }
+}
+
+function expectedArtworkCount(layout: BookLayoutEntry): boolean {
+  switch (layout.layout) {
+    case "single":
+    case "full":
+    case "spread-full":
+    case "spread-margin":
+      return layout.items.length === 1;
+    case "feature-pair":
+      return layout.items.length === 2;
+    case "collage":
+      return layout.items.length >= 2 && layout.items.length <= 5;
+    case "blank":
+      return layout.items.length <= 1;
+  }
+}
+
+function validateInput(input: CompileCanonicalBookInput): void {
+  const artworkById = new Map<string, Artwork>();
+  for (const artwork of input.artworks) {
+    validateArtwork(artwork);
+    if (artworkById.has(artwork.id)) {
+      throw new Error(`Duplicate artwork id: ${artwork.id}`);
+    }
+    artworkById.set(artwork.id, artwork);
+  }
+
+  for (let index = 1; index < input.years.length; index += 1) {
+    if (input.years[index].year <= input.years[index - 1].year) {
+      throw new Error("YearSection years must be unique and strictly increasing");
+    }
+  }
+
+  const usedArtworkIds = new Set<string>();
+  for (const section of input.years) {
+    const layoutIds = new Set<string>();
+    for (const layout of section.layouts) {
+      if (layoutIds.has(layout.id)) {
+        throw new Error(`Duplicate layout id ${layout.id} in year ${section.year}`);
+      }
+      layoutIds.add(layout.id);
+
+      if (!expectedArtworkCount(layout)) {
+        throw new Error(`Layout ${layout.id} has an invalid artwork count for ${layout.layout}`);
+      }
+
+      const requiresPlacement =
+        layout.layout === "feature-pair" ||
+        layout.layout === "collage" ||
+        (layout.layout === "blank" && layout.items.length === 1);
+
+      for (const item of layout.items) {
+        const artwork = artworkById.get(item.artworkId);
+        if (!artwork) {
+          throw new Error(`Layout ${layout.id} references missing artwork ${item.artworkId}`);
+        }
+        if (artwork.hidden) {
+          throw new Error(`Layout ${layout.id} references hidden artwork ${item.artworkId}`);
+        }
+        if (artwork.date.year !== section.year) {
+          throw new Error(
+            `Layout ${layout.id} has cross-year artwork ${item.artworkId}: ${artwork.date.year} != ${section.year}`,
+          );
+        }
+        if (usedArtworkIds.has(item.artworkId)) {
+          throw new Error(`Repeated artwork ${item.artworkId} is not allowed in one compiled book`);
+        }
+        usedArtworkIds.add(item.artworkId);
+
+        if (requiresPlacement && !item.placement) {
+          throw new Error(`Layout ${layout.id} requires explicit placement for artwork ${item.artworkId}`);
+        }
+        if (item.placement) {
+          assertNormalizedRect(item.placement, `Layout ${layout.id}`);
+          if (
+            layout.layout === "collage" &&
+            item.placement.rotationDeg !== undefined &&
+            (item.placement.rotationDeg < -2 || item.placement.rotationDeg > 2)
+          ) {
+            throw new Error(`Layout ${layout.id} has an invalid collage rotation outside -2..2deg`);
+          }
+          if (
+            layout.layout === "blank" &&
+            (item.placement.width > 0.28 || item.placement.height > 0.28)
+          ) {
+            throw new Error(`Layout ${layout.id} blank placement must not exceed 0.28 × 0.28`);
+          }
+        }
+      }
+    }
+  }
+}
 
 function structuralPage(
   id: string,
@@ -28,6 +186,8 @@ function structuralPage(
 }
 
 export function compileCanonicalBook(input: CompileCanonicalBookInput): CompiledBook {
+  validateInput(input);
+
   const pages: BookPage[] = [
     structuralPage("front-cover-outer", "front-cover-outer", "hard", "kraft"),
     structuralPage("front-cover-inner", "front-cover-inner", "hard", "kraft"),
