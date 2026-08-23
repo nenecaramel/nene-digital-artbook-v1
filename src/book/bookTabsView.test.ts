@@ -67,13 +67,14 @@ test("physical tabs keep one DOM identity and use physical page/stack owners ins
   assert.equal(indexTab.dataset.side, "left");
   assert.equal(frame.querySelectorAll("[data-tab-id='tab:index']").length, 1);
 
-  // Buried past/future leaves go to opposite physical stacks rather than floating over the spread.
-  assert.equal(year2020.parentElement, rightStack);
+  // The adjacent 2020 divider is now the visible right recto; later years remain buried right.
+  const year2020Model = tabs.find((tab) => tab.id === "tab:year:2020")!;
+  assert.equal(year2020.closest<HTMLElement>("[data-page-id]")?.dataset.pageId, year2020Model.rectoPageId);
   assert.equal(year2020.dataset.side, "right");
   assert.equal(year2021.parentElement, rightStack);
   assert.equal(year2021.dataset.side, "right");
 
-  const year2020Model = tabs.find((tab) => tab.id === "tab:year:2020")!;
+  // Active year changes only protrusion, not identity or ownership.
   const year2020RectoIndex = book.pageIndexById[year2020Model.rectoPageId];
   view.sync({ state: "open-spread", currentPageIndex: year2020RectoIndex - 1, activeYear: 2020, bookScale: 1 });
   assert.equal(year2020.closest<HTMLElement>("[data-page-id]")?.dataset.pageId, year2020Model.rectoPageId);
