@@ -51,6 +51,11 @@ test("PageFlip adapter mounts one fixed physical book with role and surface iden
     assert.equal(typeof adapter.movePointer, "function");
     assert.equal(typeof adapter.endPointer, "function");
     assert.equal(typeof adapter.cancelPointer, "function");
+    assert.equal(adapter.getFlippingTime(), 800);
+    adapter.setFlippingTime(280);
+    assert.equal(adapter.getFlippingTime(), 280);
+    adapter.setFlippingTime(800);
+    assert.equal(adapter.getFlippingTime(), 800);
     assert.ok(pendingRafs.size > 0);
 
     adapter.destroy();
@@ -59,6 +64,7 @@ test("PageFlip adapter mounts one fixed physical book with role and surface iden
 
     adapter.mount(TASK1_PAGES);
     assert.equal(host.querySelectorAll(".page-flip-engine-root").length, 1);
+    assert.equal(adapter.getFlippingTime(), 800);
     adapter.destroy();
     assert.equal(host.querySelectorAll(".page-flip-engine-root").length, 0);
     assert.equal(pendingRafs.size, 0);

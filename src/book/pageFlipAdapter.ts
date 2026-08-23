@@ -24,6 +24,8 @@ export type PageFlipAdapter = {
   endPointer(point: BookPoint): void;
   cancelPointer(): void;
   turnToPage(pageIndex: number): void;
+  setFlippingTime(ms: number): void;
+  getFlippingTime(): number;
   getCurrentPageIndex(): number;
   on(event: PageFlipEventName, handler: PageFlipHandler): void;
   destroy(): void;
@@ -303,6 +305,19 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
         const last = Math.max(0, instance.getPageCount() - 1);
         instance.turnToPage(Math.min(last, Math.max(0, pageIndex)));
       }
+    },
+    setFlippingTime(ms) {
+      if (!Number.isFinite(ms) || ms <= 0) {
+        throw new Error("PageFlip flipping time must be a positive finite number");
+      }
+      if (!destroyed && instance) {
+        instance.getSettings().flippingTime = ms;
+      }
+    },
+    getFlippingTime() {
+      return !destroyed && instance
+        ? instance.getSettings().flippingTime
+        : PAGE_FLIP_OPTIONS.flippingTime;
     },
     getCurrentPageIndex() {
       return instance?.getCurrentPageIndex() ?? 0;

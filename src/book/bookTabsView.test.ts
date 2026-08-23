@@ -82,9 +82,23 @@ test("physical tab faces stay permanently owned by their recto and verso pages",
   assert.equal(recto.dataset.active, "false");
   assert.equal(verso.dataset.active, "false");
 
+  for (const tab of tabs) {
+    const tabRecto = frame.querySelector<HTMLElement>(
+      `[data-tab-id='${tab.id}'][data-tab-face='recto']`,
+    )!;
+    const tabVerso = frame.querySelector<HTMLElement>(
+      `[data-tab-id='${tab.id}'][data-tab-face='verso']`,
+    )!;
+    assert.equal(tabRecto.tagName, "BUTTON");
+    assert.equal(tabVerso.tagName, "BUTTON");
+    assert.equal(tabRecto.getAttribute("aria-label"), `Jump to ${tab.label}`);
+    assert.equal(tabVerso.getAttribute("aria-label"), `Jump to ${tab.label}`);
+  }
+
+  frame.querySelector<HTMLElement>("[data-tab-id='tab:index'][data-tab-face='recto']")!.click();
   recto.click();
-  verso.click();
-  assert.deepEqual(activated, ["tab:year:2020", "tab:year:2020"]);
+  frame.querySelector<HTMLElement>("[data-tab-id='tab:final'][data-tab-face='verso']")!.click();
+  assert.deepEqual(activated, ["tab:index", "tab:year:2020", "tab:final"]);
 
   view.destroy();
   assert.equal(frame.querySelectorAll(".physical-tab").length, 0);
