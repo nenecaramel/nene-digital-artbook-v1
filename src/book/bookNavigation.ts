@@ -1,31 +1,21 @@
 import type { CompiledBook, LogicalAnchor } from "./bookModel";
+import type { PhysicalTab } from "./bookTabs";
 import type { BookState } from "./types";
 
-export type YearJumpDirection = "next" | "previous";
+export type AnchorJumpDirection = "next" | "previous";
 
-export type NearYearJumpPlan = {
-  mode: "near";
-  direction: YearJumpDirection;
+export type AnchorJumpPlan = {
+  mode: "near" | "far";
+  direction: AnchorJumpDirection;
   distance: number;
-  normalTurns: number;
-  hintTurns: 0;
-  turnMs: 800;
+  turns: number;
+  turnMs: 800 | 280;
   targetAnchorId: string;
   targetEnginePageIndex: number;
 };
 
-export type FarYearJumpPlan = {
-  mode: "far";
-  direction: YearJumpDirection;
-  distance: number;
-  normalTurns: 0;
-  hintTurns: 2;
-  hintMs: 280;
-  targetAnchorId: string;
-  targetEnginePageIndex: number;
-};
-
-export type YearJumpPlan = NearYearJumpPlan | FarYearJumpPlan;
+/** @deprecated Task #12 generalized all physical-tab navigation to canonical anchors. */
+export type YearJumpDirection = AnchorJumpDirection;
 
 export type IndexRow = {
   year: number;
@@ -43,47 +33,62 @@ export function activeYearForAnchor(
   return anchor.year;
 }
 
-export function planYearJump(
+export function targetAnchorForTab(book: CompiledBook, tab: PhysicalTab): LogicalAnchor {
+  let target: LogicalAnchor | undefined;
+
+  if (tab.kind === "index") {
+    target = book.anchors.find((anchor) => anchor.kind === "index");
+  } else if (tab.kind === "year" && tab.year !== null) {
+    const anchorId = book.yearToAnchorId[String(tab.year)];
+    target = anchorId ? book.anchorById[anchorId] : undefined;
+  } else if (tab.kind === "final") {
+    target = book.anchors.find((anchor) => anchor.kind === "end");
+  }
+
+  if (!target) {
+    throw new Error(`Physical tab ${tab.id} cannot resolve a canonical target anchor`);
+  }
+  return target;
+}
+
+export function planAnchorJump(
   currentAnchor: LogicalAnchor,
   targetAnchor: LogicalAnchor,
   anchors: readonly LogicalAnchor[],
-): YearJumpPlan {
+): AnchorJumpPlan {
   const currentIndex = anchors.findIndex((anchor) => anchor.id === currentAnchor.id);
   const targetIndex = anchors.findIndex((anchor) => anchor.id === targetAnchor.id);
   if (currentIndex < 0 || targetIndex < 0) {
-    throw new Error("Year jump anchors must belong to the same canonical anchor sequence");
+    throw new Error("Anchor jump endpoints must belong to the same canonical anchor sequence");
   }
 
   const signedDistance = targetIndex - currentIndex;
   const distance = Math.abs(signedDistance);
   if (distance === 0) {
-    throw new Error("Year jump target must differ from current anchor");
+    throw new Error("Anchor jump target must differ from current anchor");
   }
-  const direction: YearJumpDirection = signedDistance > 0 ? "next" : "previous";
 
-  if (distance <= 2) {
-    return {
-      mode: "near",
-      direction,
-      distance,
-      normalTurns: distance,
-      hintTurns: 0,
-      turnMs: 800,
-      targetAnchorId: targetAnchor.id,
-      targetEnginePageIndex: targetAnchor.enginePageIndex,
-    };
-  }
+  const direction: AnchorJumpDirection = signedDistance > 0 ? "next" : "previous";
+  const mode = distance <= 2 ? "near" : "far";
 
   return {
-    mode: "far",
+    mode,
     direction,
     distance,
-    normalTurns: 0,
-    hintTurns: 2,
-    hintMs: 280,
+    turns: distance,
+    turnMs: mode === "near" ? 800 : 280,
     targetAnchorId: targetAnchor.id,
     targetEnginePageIndex: targetAnchor.enginePageIndex,
   };
+}
+
+/** @deprecated Use planAnchorJump so INDEX / YYYY / END share one planner. */
+export function planYearJump(
+  currentAnchor: LogicalAnchor,
+  targetAnchor: LogicalAnchor,
+  anchors: readonly LogicalAnchor[],
+): AnchorJumpPlan {
+  return planAnchorJump(currentAnchor, targetAnchor, anchors);
 }
 
 export function indexRows(book: CompiledBook): readonly IndexRow[] {
