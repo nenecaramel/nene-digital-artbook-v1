@@ -106,6 +106,11 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
           layout: "spread-margin",
           items: [{ artworkId: "2022-spread-margin" }],
         },
+        {
+          id: "end-leaf-guard",
+          layout: "blank",
+          items: [],
+        },
       ],
     },
   ],
