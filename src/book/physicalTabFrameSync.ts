@@ -108,6 +108,18 @@ function setStaticOppositeWinner(
   setFrameWinner(tabs, winner);
 }
 
+function settledSimpleWinner(tabs: readonly HTMLElement[]): HTMLElement | null {
+  const settled = tabs.filter((tab) => {
+    const owner = tab.closest<HTMLElement>(".book-page");
+    return (
+      owner !== null &&
+      owner.classList.contains("--simple") &&
+      owner.style.display === "block"
+    );
+  });
+  return settled.length === 1 ? settled[0] : null;
+}
+
 export function syncPhysicalTabFacesForFrame(
   host: HTMLElement,
   roles: PhysicalTabFrameRoles,
@@ -138,12 +150,16 @@ export function syncPhysicalTabFacesForFrame(
     if (id) flippingById.set(id, tab);
   }
 
+  const dynamicIds = new Set<string>();
+
   for (const [id, bottom] of bottomById) {
+    dynamicIds.add(id);
     const group = tabsById.get(id);
     if (group) setFrameWinner(group, bottom);
   }
 
   for (const [id, moving] of flippingById) {
+    dynamicIds.add(id);
     if (bottomById.has(id)) continue;
     const group = tabsById.get(id);
     if (!group) continue;
@@ -153,5 +169,11 @@ export function syncPhysicalTabFacesForFrame(
     } else {
       setStaticOppositeWinner(group, moving);
     }
+  }
+
+  for (const [id, group] of tabsById) {
+    if (dynamicIds.has(id)) continue;
+    const winner = settledSimpleWinner(group);
+    if (winner) setFrameWinner(group, winner);
   }
 }
