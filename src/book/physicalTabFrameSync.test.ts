@@ -112,15 +112,16 @@ test("bottom face still wins over its parked opposite face while being revealed"
   dom.window.close();
 });
 
-test("frame visibility overrides are cleared when no dynamic page owns that tab", () => {
+test("forward settle keeps the new left simple face as winner before React parked ownership catches up", () => {
   const dom = new JSDOM("<!doctype html><body></body>");
   const host = dom.window.document.body as unknown as HTMLElement;
-  const recto = owner(dom, "tab:index", "recto");
-  const verso = owner(dom, "tab:index", "verso");
-  host.append(recto.page, verso.page);
+  const oldRecto = owner(dom, "tab:year:2020", "recto");
+  const settledVerso = owner(dom, "tab:year:2020", "verso");
+  settledVerso.page.classList.add("book-page", "--left", "--simple");
+  host.append(oldRecto.page, settledVerso.page);
 
   syncPhysicalTabFacesForFrame(host, {
-    flipping: verso.page,
+    flipping: settledVerso.page,
     bottom: null,
     pageWidth: PAGE_WIDTH,
     flippingRevealArea: [
@@ -132,7 +133,33 @@ test("frame visibility overrides are cleared when no dynamic page owns that tab"
   });
   syncPhysicalTabFacesForFrame(host, { flipping: null, bottom: null });
 
-  assert.equal(recto.tab.style.visibility, "");
-  assert.equal(verso.tab.style.visibility, "");
+  assert.equal(oldRecto.tab.style.visibility, "hidden");
+  assert.equal(settledVerso.tab.style.visibility, "visible");
+  dom.window.close();
+});
+
+test("reverse settle keeps the new right simple face as winner before React parked ownership catches up", () => {
+  const dom = new JSDOM("<!doctype html><body></body>");
+  const host = dom.window.document.body as unknown as HTMLElement;
+  const settledRecto = owner(dom, "tab:year:2020", "recto");
+  const oldVerso = owner(dom, "tab:year:2020", "verso");
+  settledRecto.page.classList.add("book-page", "--right", "--simple");
+  host.append(settledRecto.page, oldVerso.page);
+
+  syncPhysicalTabFacesForFrame(host, {
+    flipping: settledRecto.page,
+    bottom: null,
+    pageWidth: PAGE_WIDTH,
+    flippingRevealArea: [
+      { x: 500, y: 0 },
+      { x: PAGE_WIDTH, y: 0 },
+      { x: PAGE_WIDTH, y: 300 },
+      { x: 500, y: 0 },
+    ],
+  });
+  syncPhysicalTabFacesForFrame(host, { flipping: null, bottom: null });
+
+  assert.equal(settledRecto.tab.style.visibility, "visible");
+  assert.equal(oldVerso.tab.style.visibility, "hidden");
   dom.window.close();
 });
