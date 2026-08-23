@@ -1,0 +1,69 @@
+export type LeafClipRole = "flipping" | "bottom";
+
+export type LeafTabGeometry = {
+  side: "left" | "right";
+  centerY: number;
+  protrusion: number;
+  visualWidth: number;
+  visualHeight: number;
+};
+
+type Point = readonly [number, number];
+
+const CSS_NUMBER = "-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?";
+const CSS_POINT = new RegExp(`(${CSS_NUMBER})px\\s+(${CSS_NUMBER})px`, "gi");
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
+}
+
+function polygonPoints(clip: string): Point[] | null {
+  const match = clip.match(/^polygon\(\s*(.*?)\s*\)$/);
+  if (!match) return null;
+  const points = [...match[1].matchAll(CSS_POINT)].map(
+    (entry) => [Number(entry[1]), Number(entry[2])] as const,
+  );
+  return points.length >= 3 ? points : null;
+}
+
+function closedPath(points: readonly Point[]): string {
+  const [first, ...rest] = points;
+  return `M ${formatNumber(first[0])} ${formatNumber(first[1])}${rest
+    .map(([x, y]) => ` L ${formatNumber(x)} ${formatNumber(y)}`)
+    .join("")} Z`;
+}
+
+function rectPath(x1: number, y1: number, x2: number, y2: number): string {
+  return closedPath([
+    [x1, y1],
+    [x2, y1],
+    [x2, y2],
+    [x1, y2],
+  ]);
+}
+
+export function buildPhysicalLeafClip(
+  originalClip: string,
+  role: LeafClipRole,
+  tab: LeafTabGeometry,
+  pageWidth = 720,
+): string {
+  const paperPoints = polygonPoints(originalClip);
+  if (!paperPoints) return originalClip;
+
+  const halfHeight = tab.visualHeight / 2;
+  const y1 = tab.centerY - halfHeight;
+  const y2 = tab.centerY + halfHeight;
+
+  let x1: number;
+  let x2: number;
+  if (tab.side === "right") {
+    x2 = pageWidth + tab.protrusion;
+    x1 = role === "flipping" ? x2 - tab.visualWidth : pageWidth;
+  } else {
+    x1 = -tab.protrusion;
+    x2 = role === "flipping" ? x1 + tab.visualWidth : 0;
+  }
+
+  return `path("${closedPath(paperPoints)} ${rectPath(x1, y1, x2, y2)}")`;
+}
