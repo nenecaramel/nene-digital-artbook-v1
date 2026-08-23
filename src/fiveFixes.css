@@ -23,13 +23,11 @@
 .book-frame--opening-front::after,
 .book-frame--closing-front::after,
 .book-frame--open-spread::before,
-.book-frame--open-spread::after,
-.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+.book-frame--open-spread::after {
   width: var(--nene-hard-cover-width);
 }
 
-.book-frame--open-spread::before,
-.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+.book-frame--open-spread::before {
   left: -28px;
 }
 
@@ -77,15 +75,6 @@
   left: 0;
 }
 
-/* #10 — at the END anchor there are no buried paper faces remaining on the
-   right. The old 2px kraft paint patched the wrong layer: the white hairline
-   is the exhausted PaperStack protruding beyond the exposed back board. Hide
-   that physical stack before and throughout the END turn, then keep it absent
-   once the inside back cover is exposed. */
-.book-frame--open-spread:has(.book-page--final-soft-recto.--simple) .paper-stack--right,
-.book-frame--open-spread:has(.book-page--final-soft-recto[style*="display: block"]) .paper-stack--right,
-.book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
-  opacity: 0 !important;
-  width: 0 !important;
-  box-shadow: none !important;
-}
+/* #10 — the right PaperStack remains a real physical stack all the way to the
+   terminal hard cover. Do not zero or hide it to mask a seam: the widened
+   748px back board is the layer that must cover the exhausted paper edge. */
