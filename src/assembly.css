@@ -180,6 +180,20 @@
   visibility: hidden;
 }
 
+/* When PageFlip is actively turning one face of a physical leaf, keep the
+   parked opposite face owned by its page but visually silent until the turn
+   settles. This prevents recto/verso from appearing at both fore-edges. */
+.book-page[data-tab-parked-side="right"]:has(+ .book-page[style*="z-index: 5"] > .physical-tab[data-tab-face="verso"])
+  > .physical-tab[data-tab-face="recto"] {
+  visibility: hidden;
+}
+
+.book-page[style*="z-index: 5"]:has(> .physical-tab[data-tab-face="recto"])
+  + .book-page[data-tab-parked-side="left"]
+  > .physical-tab[data-tab-face="verso"] {
+  visibility: hidden;
+}
+
 .physical-tab {
   --tab-hit-width: max(54px, calc(36px / var(--book-scale, 1)));
   --tab-hit-height: max(30px, calc(36px / var(--book-scale, 1)));
