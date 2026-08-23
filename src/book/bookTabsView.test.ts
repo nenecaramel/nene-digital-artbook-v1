@@ -41,28 +41,39 @@ test("physical tab faces stay permanently owned by their recto and verso pages",
   assert.equal(recto.dataset.side, "right");
   assert.equal(verso.dataset.side, "left");
 
-  const rectoOwner = recto.parentElement;
-  const versoOwner = verso.parentElement;
+  const rectoOwner = recto.parentElement!;
+  const versoOwner = verso.parentElement!;
 
   view.sync({ state: "closed-front-centered", currentPageIndex: 0, activeYear: null, bookScale: 0.5 });
+  assert.equal(rectoOwner.dataset.tabParkedSide, "right");
+  assert.equal(versoOwner.dataset.tabParkedSide, undefined);
+
   view.sync({
     state: "open-spread",
     currentPageIndex: book.pageIndexById[year2020Model.rectoPageId] - 1,
     activeYear: 2020,
     bookScale: 1,
   });
+  assert.equal(rectoOwner.dataset.tabParkedSide, "right");
+  assert.equal(versoOwner.dataset.tabParkedSide, undefined);
+
   view.sync({
     state: "open-spread",
     currentPageIndex: book.pageIndexById[year2020Model.versoPageId],
     activeYear: 2020,
     bookScale: 1,
   });
+  assert.equal(rectoOwner.dataset.tabParkedSide, undefined);
+  assert.equal(versoOwner.dataset.tabParkedSide, "left");
+
   view.sync({
     state: "closed-back-left",
     currentPageIndex: book.pages.length - 1,
     activeYear: null,
     bookScale: 1,
   });
+  assert.equal(rectoOwner.dataset.tabParkedSide, undefined);
+  assert.equal(versoOwner.dataset.tabParkedSide, "left");
 
   assert.equal(recto.parentElement, rectoOwner);
   assert.equal(verso.parentElement, versoOwner);
@@ -77,5 +88,6 @@ test("physical tab faces stay permanently owned by their recto and verso pages",
 
   view.destroy();
   assert.equal(frame.querySelectorAll(".physical-tab").length, 0);
+  assert.equal(frame.querySelectorAll("[data-tab-parked-side]").length, 0);
   dom.window.close();
 });
