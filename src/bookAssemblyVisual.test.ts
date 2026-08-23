@@ -25,5 +25,6 @@ test("whole-book reset proxy carries physical tabs only while the real book is h
   assert.match(proxySource, /MutationObserver/);
   assert.match(proxySource, /\.closed-shell/);
   assert.match(proxySource, /physical-tab__visual/);
+  assert.match(proxySource, /pointerEvents = "none"/);
   assert.doesNotMatch(proxySource, /drawShadow|maxShadowOpacity|boxShadow|box-shadow/);
 });
