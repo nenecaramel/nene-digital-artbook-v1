@@ -21,10 +21,6 @@ function pageNodeById(host: HTMLElement, pageId: string): HTMLElement | null {
   return null;
 }
 
-function pageSurfaceById(host: HTMLElement, pageId: string): HTMLElement | null {
-  return pageNodeById(host, pageId)?.querySelector<HTMLElement>(".page-surface") ?? null;
-}
-
 export function createPhysicalTabsView(
   pageHost: HTMLElement,
   book: CompiledBook,
@@ -76,9 +72,9 @@ export function createPhysicalTabsView(
     pageId: string,
     side: "left" | "right",
   ): boolean => {
-    const surface = pageSurfaceById(pageHost, pageId);
-    if (!surface) return false;
-    if (button.parentElement !== surface) surface.append(button);
+    const page = pageNodeById(pageHost, pageId);
+    if (!page) return false;
+    if (button.parentElement !== page) page.append(button);
     button.dataset.side = side;
     delete button.dataset.portal;
     return true;
