@@ -1,9 +1,17 @@
+export type PhysicalTabFramePoint = {
+  x: number;
+  y: number;
+};
+
 export type PhysicalTabFrameRoles = {
   flipping: HTMLElement | null;
   bottom: HTMLElement | null;
+  flippingRevealArea?: readonly PhysicalTabFramePoint[] | null;
+  pageWidth?: number;
 };
 
 const FRAME_VISIBILITY_ATTR = "data-tab-frame-visibility";
+const EPSILON = 0.001;
 
 function frameTabs(host: HTMLElement): HTMLElement[] {
   return [...host.querySelectorAll<HTMLElement>(`.physical-tab[${FRAME_VISIBILITY_ATTR}]`)];
@@ -12,6 +20,92 @@ function frameTabs(host: HTMLElement): HTMLElement[] {
 function tabsIn(owner: HTMLElement | null): HTMLElement[] {
   if (!owner) return [];
   return [...owner.querySelectorAll<HTMLElement>(".physical-tab[data-tab-id]")];
+}
+
+function cssNumber(node: HTMLElement, property: string): number | null {
+  const value = Number.parseFloat(node.style.getPropertyValue(property));
+  return Number.isFinite(value) ? value : null;
+}
+
+function pointOnSegment(
+  point: PhysicalTabFramePoint,
+  start: PhysicalTabFramePoint,
+  end: PhysicalTabFramePoint,
+): boolean {
+  const cross =
+    (point.y - start.y) * (end.x - start.x) -
+    (point.x - start.x) * (end.y - start.y);
+  if (Math.abs(cross) > EPSILON) return false;
+
+  const minX = Math.min(start.x, end.x) - EPSILON;
+  const maxX = Math.max(start.x, end.x) + EPSILON;
+  const minY = Math.min(start.y, end.y) - EPSILON;
+  const maxY = Math.max(start.y, end.y) + EPSILON;
+  return point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY;
+}
+
+function pointInPolygon(
+  point: PhysicalTabFramePoint,
+  polygon: readonly PhysicalTabFramePoint[],
+): boolean {
+  if (polygon.length < 3) return false;
+
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const current = polygon[i];
+    const previous = polygon[j];
+    if (pointOnSegment(point, previous, current)) return true;
+
+    const crosses =
+      current.y > point.y !== previous.y > point.y &&
+      point.x <
+        ((previous.x - current.x) * (point.y - current.y)) /
+          (previous.y - current.y) +
+          current.x;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
+function flippingFaceReachedAnchor(
+  tab: HTMLElement,
+  roles: PhysicalTabFrameRoles,
+): boolean {
+  const centerY = cssNumber(tab, "--tab-center-y");
+  const pageWidth = roles.pageWidth;
+  const revealArea = roles.flippingRevealArea;
+  if (centerY === null || pageWidth === undefined || !revealArea) return false;
+
+  return pointInPolygon({ x: pageWidth, y: centerY }, revealArea);
+}
+
+function setFrameWinner(
+  tabs: readonly HTMLElement[],
+  winner: HTMLElement,
+): void {
+  for (const tab of tabs) {
+    const visible = tab === winner;
+    tab.style.visibility = visible ? "visible" : "hidden";
+    tab.setAttribute(FRAME_VISIBILITY_ATTR, visible ? "visible" : "hidden");
+  }
+}
+
+function setStaticOppositeWinner(
+  tabs: readonly HTMLElement[],
+  moving: HTMLElement,
+): void {
+  const movingFace = moving.dataset.tabFace;
+  const winner = tabs.find(
+    (tab) => tab !== moving && tab.dataset.tabFace !== movingFace,
+  );
+
+  if (!winner) {
+    moving.style.visibility = "hidden";
+    moving.setAttribute(FRAME_VISIBILITY_ATTR, "hidden");
+    return;
+  }
+
+  setFrameWinner(tabs, winner);
 }
 
 export function syncPhysicalTabFacesForFrame(
@@ -23,23 +117,41 @@ export function syncPhysicalTabFacesForFrame(
     tab.removeAttribute(FRAME_VISIBILITY_ATTR);
   }
 
-  const dynamicById = new Map<string, HTMLElement>();
-  for (const owner of [roles.flipping, roles.bottom]) {
-    for (const tab of tabsIn(owner)) {
-      const id = tab.dataset.tabId;
-      if (id) dynamicById.set(id, tab);
-    }
-  }
-
-  if (dynamicById.size === 0) return;
-
+  const tabsById = new Map<string, HTMLElement[]>();
   for (const tab of host.querySelectorAll<HTMLElement>(".physical-tab[data-tab-id]")) {
     const id = tab.dataset.tabId;
     if (!id) continue;
-    const winner = dynamicById.get(id);
-    if (!winner) continue;
+    const group = tabsById.get(id) ?? [];
+    group.push(tab);
+    tabsById.set(id, group);
+  }
 
-    tab.style.visibility = tab === winner ? "visible" : "hidden";
-    tab.setAttribute(FRAME_VISIBILITY_ATTR, tab === winner ? "visible" : "hidden");
+  const bottomById = new Map<string, HTMLElement>();
+  for (const tab of tabsIn(roles.bottom)) {
+    const id = tab.dataset.tabId;
+    if (id) bottomById.set(id, tab);
+  }
+
+  const flippingById = new Map<string, HTMLElement>();
+  for (const tab of tabsIn(roles.flipping)) {
+    const id = tab.dataset.tabId;
+    if (id) flippingById.set(id, tab);
+  }
+
+  for (const [id, bottom] of bottomById) {
+    const group = tabsById.get(id);
+    if (group) setFrameWinner(group, bottom);
+  }
+
+  for (const [id, moving] of flippingById) {
+    if (bottomById.has(id)) continue;
+    const group = tabsById.get(id);
+    if (!group) continue;
+
+    if (flippingFaceReachedAnchor(moving, roles)) {
+      setFrameWinner(group, moving);
+    } else {
+      setStaticOppositeWinner(group, moving);
+    }
   }
 }
