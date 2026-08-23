@@ -37,24 +37,17 @@ function createTabFaceNode(
   side: TabSide,
   onActivate: (tab: PhysicalTab) => void,
 ): HTMLElement {
-  const node = tab.kind === "year"
-    ? documentHost.ownerDocument.createElement("button")
-    : documentHost.ownerDocument.createElement("span");
-
-  if (node instanceof documentHost.ownerDocument.defaultView!.HTMLButtonElement) {
-    node.type = "button";
-    node.setAttribute("aria-label", `Jump to ${tab.label}`);
-    node.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-    });
-    node.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      onActivate(tab);
-    });
-  } else {
-    node.setAttribute("aria-hidden", "true");
-  }
+  const node = documentHost.ownerDocument.createElement("button");
+  node.type = "button";
+  node.setAttribute("aria-label", `Jump to ${tab.label}`);
+  node.addEventListener("pointerdown", (event) => {
+    event.stopPropagation();
+  });
+  node.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onActivate(tab);
+  });
 
   node.className = "physical-tab";
   node.dataset.tabId = tab.id;
