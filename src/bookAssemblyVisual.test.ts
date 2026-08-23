@@ -13,18 +13,26 @@ test("reverse opening from the closed back uses the real PageFlip hard face only
   assert.doesNotMatch(correctionsCss, /background:\s*#b79a72/);
 });
 
-test("whole-book reset proxy carries physical tabs only while the real book is hidden", () => {
+test("whole-book reset keeps every tab on its own leaf depth inside the closed paper block", () => {
   assert.match(mainSource, /installClosedShellTabProxy/);
+  assert.match(proxySource, /ASSEMBLY_BOOK/);
   assert.match(proxySource, /ASSEMBLY_TABS/);
   assert.match(proxySource, /TAB_FIXED_PROTRUSION/);
   assert.match(proxySource, /tabSlotCenterY/);
   assert.match(proxySource, /tabVisualWidth/);
-  assert.match(proxySource, /closed-shell__tabs--\$\{face\}/);
-  assert.match(proxySource, /createShellTabFace\(shell, "back"\)/);
-  assert.match(proxySource, /createShellTabFace\(shell, "front"\)/);
+  assert.match(proxySource, /shellTabDepth/);
+  assert.match(proxySource, /rectoCanonicalPageNumber/);
+  assert.match(proxySource, /versoCanonicalPageNumber/);
+  assert.match(proxySource, /closed-shell__tab-stack/);
+  assert.match(proxySource, /closed-shell-tab-leaf/);
+  assert.match(proxySource, /closed-shell-tab-face--verso/);
+  assert.match(proxySource, /closed-shell-tab-face--recto/);
+  assert.match(proxySource, /translateZ\(\$\{depth\}px\)/);
+  assert.match(proxySource, /rotateY\(180deg\)/);
+  assert.doesNotMatch(proxySource, /createShellTabFace/);
+  assert.doesNotMatch(proxySource, /closed-shell__tabs--\$\{face\}/);
   assert.match(proxySource, /MutationObserver/);
   assert.match(proxySource, /\.closed-shell/);
-  assert.match(proxySource, /physical-tab__visual/);
   assert.match(proxySource, /pointerEvents = "none"/);
   assert.doesNotMatch(proxySource, /drawShadow|maxShadowOpacity|boxShadow|box-shadow/);
 });
