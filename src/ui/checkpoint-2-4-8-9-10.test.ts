@@ -22,9 +22,13 @@ test("#4 every year divider number is fixed at the center of the right page", ()
   assert.match(css, /\.page-year-number\s*\{[^}]*top:\s*50%\s*!important[^}]*right:\s*0[^}]*left:\s*0[^}]*text-align:\s*center/s);
 });
 
-test("#8 the open inner spread has one deliberately faint physical gutter line", () => {
-  assert.match(css, /\.book-frame--open-spread \.book-live::after\s*\{[^}]*left:\s*720px[^}]*width:\s*1px/s);
-  assert.match(css, /\.book-frame--open-spread \.book-live::after\s*\{[^}]*rgba\(117,\s*109,\s*99,\s*\.0[0-9]+\)/s);
+test("#8 gutter is page-local so a turning sheet can physically cover it", () => {
+  assert.match(css, /\.book-frame--open-spread \.book-live::after\s*\{[^}]*content:\s*none\s*!important/s);
+  assert.match(css, /\.book-frame--open-spread \.book-page--surface-paper\.\--left \.page-surface::after/s);
+  assert.match(css, /\.book-frame--open-spread \.book-page--surface-paper\.\--right \.page-surface::after/s);
+  assert.match(css, /\.book-page--surface-paper\.\--left \.page-surface::after\s*\{[^}]*right:\s*0/s);
+  assert.match(css, /\.book-page--surface-paper\.\--right \.page-surface::after\s*\{[^}]*left:\s*0/s);
+  assert.match(css, /rgba\(117,\s*109,\s*99,\s*\.0[0-4][0-9]\)/);
 });
 
 test("#9 the final physical soft leaf is blank on both recto and verso", () => {
@@ -45,6 +49,9 @@ test("#9 the final physical soft leaf is blank on both recto and verso", () => {
   assert.deepEqual(recto.ref, { type: "structural" });
 });
 
-test("#10 back-cover inner fore-edge has kraft overscan so END turn cannot flash white", () => {
-  assert.match(css, /\.book-page--back-cover-inner \.page-surface::after\s*\{[^}]*right:\s*0[^}]*width:\s*2px[^}]*background:\s*var\(--nene-kraft\)/s);
+test("#10 END transition removes the exhausted right paper stack instead of painting over the cover edge", () => {
+  assert.doesNotMatch(css, /\.book-page--back-cover-inner \.page-surface::after/);
+  assert.match(css, /:has\(\.book-page--final-soft-recto\.\--simple\) \.paper-stack--right/s);
+  assert.match(css, /:has\(\.book-page--final-soft-recto\[style\*="display: block"\]\) \.paper-stack--right/s);
+  assert.match(css, /\.paper-stack--right[\s\S]*opacity:\s*0\s*!important[\s\S]*width:\s*0\s*!important[\s\S]*box-shadow:\s*none\s*!important/s);
 });
