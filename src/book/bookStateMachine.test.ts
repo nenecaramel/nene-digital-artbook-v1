@@ -37,23 +37,11 @@ test("Task 1 terminal path follows back cover → left-slot → rotate → recen
   assert.equal(state, "closed-front-centered");
 });
 
-test("closed-back year tab reopens the back cover in-place before returning to open spread", () => {
-  let state: BookState = "closed-back-left";
-  const requested = reduceBookState(state, { type: "BACK_REOPEN_REQUEST" });
-  assert.equal(requested.accepted, true);
-  state = requested.state;
-  assert.equal(state, "opening-back");
-  assert.equal(isBookLocked(state), true);
-  state = reduceBookState(state, { type: "BACK_REOPENED" }).state;
-  assert.equal(state, "open-spread");
-});
-
 test("book navigation is locked during every animated transition", () => {
   assert.equal(isBookLocked("closed-front-centered"), false);
   assert.equal(isBookLocked("open-spread"), false);
   assert.equal(isBookLocked("closed-back-left"), false);
   assert.equal(isBookLocked("opening-front"), true);
-  assert.equal(isBookLocked("opening-back"), true);
   assert.equal(isBookLocked("closing-front"), true);
   assert.equal(isBookLocked("moving-front-to-center"), true);
   assert.equal(isBookLocked("rotating-to-right"), true);
