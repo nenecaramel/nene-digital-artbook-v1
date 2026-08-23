@@ -6,6 +6,7 @@ import type {
   CompiledBook,
 } from "./bookModel";
 import { resolveLayoutArtworkRects, sliceSpreadRectForPage } from "./layoutRenderer";
+import { tabSlotCenterY } from "./bookTabs";
 import type { EnginePageDescriptor } from "./types";
 
 type BookLookup = {
@@ -147,10 +148,15 @@ function renderStructuralSurface(
   surface.replaceChildren();
 
   switch (page.kind) {
-    case "front-cover-outer":
+    case "front-cover-outer": {
       appendSpan(surface, "page-cover-title", "NENE");
       appendSpan(surface, "page-cover-years", `${book.yearRange.start}—${book.yearRange.end}`);
+      // Explicitly non-final fixture sticker. Task 10 replaces this one asset.
+      const sticker = appendSpan(surface, "page-cover-sticker-placeholder", "N");
+      sticker.dataset.placeholder = "sticker";
+      sticker.setAttribute("aria-hidden", "true");
       break;
+    }
     case "title-recto":
       appendSpan(surface, "page-title-mark", "NENE");
       appendSpan(surface, "page-title-year", String(book.yearRange.start));
@@ -160,7 +166,9 @@ function renderStructuralSurface(
       break;
     case "year-divider":
       if (page.ref.type === "year-divider") {
-        appendSpan(surface, "page-year-number", String(page.ref.year));
+        const node = appendSpan(surface, "page-year-number", String(page.ref.year));
+        const slotIndex = book.indexEntries.findIndex((entry) => entry.year === page.ref.year);
+        node.style.top = `${tabSlotCenterY(Math.max(0, slotIndex))}px`;
       }
       break;
     case "layout":
