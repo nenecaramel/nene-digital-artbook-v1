@@ -28,6 +28,7 @@ test("audio cannot initialize before a real user gesture and does not fabricate 
   const unlocked = reduceAudioState(withSource, { type: "USER_GESTURE" });
   assert.equal(unlocked.userGestureSeen, true);
   assert.equal(unlocked.initialized, true);
+  assert.deepEqual(reduceAudioState(unlocked, { type: "USER_GESTURE" }), unlocked);
 
   const noSource = reduceAudioState(createAudioState(false), { type: "USER_GESTURE" });
   assert.equal(noSource.userGestureSeen, true);
