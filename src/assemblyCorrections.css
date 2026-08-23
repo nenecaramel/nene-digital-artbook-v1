@@ -1,0 +1,16 @@
+/* When a year tab reopens the closed back cover, Task 1 intentionally reuses
+   the proven opening-front state. Detect the terminal hard face instead of
+   expanding the state machine, and restore only the missing left cover base. */
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  position: absolute;
+  top: 0;
+  left: -8px;
+  z-index: 0;
+  width: 728px;
+  height: 976px;
+  border-radius: 4px;
+  pointer-events: none;
+  content: "";
+  background: #b79a72;
+  box-shadow: inset 0 0 0 1px rgba(157, 127, 92, .24);
+}
