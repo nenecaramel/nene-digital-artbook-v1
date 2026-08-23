@@ -1,6 +1,18 @@
 export type PageDensity = "hard" | "soft";
 export type PageSurface = "paper" | "kraft";
 
+export type EnginePageDescriptor = {
+  id: string;
+  label: string;
+  density: PageDensity;
+  surface: PageSurface;
+  role: string;
+  canonicalKind?: string;
+  canonicalPageNumber?: number | null;
+  layoutSegment?: "single" | "spread-left" | "spread-right";
+  renderSurface?: (surface: HTMLElement) => void;
+};
+
 export type SpikePageRole =
   | "front-cover-outer"
   | "front-cover-inner"
@@ -11,11 +23,7 @@ export type SpikePageRole =
   | "back-cover-inner"
   | "back-cover-outer";
 
-export type SpikePage = {
-  id: string;
-  label: string;
-  density: PageDensity;
-  surface: PageSurface;
+export type SpikePage = EnginePageDescriptor & {
   role: SpikePageRole;
 };
 

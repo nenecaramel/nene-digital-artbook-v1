@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { BOOK_ASSEMBLY_FIXTURE } from "./bookAssemblyFixture";
+import { compileCanonicalBook } from "./bookCompiler";
+import { buildCanonicalPageDescriptors } from "./bookPageRenderer";
+
+function renderDescriptorSurface(descriptor: ReturnType<typeof buildCanonicalPageDescriptors>[number]) {
+  const dom = new JSDOM("<!doctype html><body></body>");
+  const surface = dom.window.document.createElement("div") as unknown as HTMLElement;
+  descriptor.renderSurface?.(surface);
+  return { dom, surface };
+}
+
+test("canonical renderer preserves compiler page order and physical identity", () => {
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
+
+  assert.deepEqual(descriptors.map((page) => page.id), book.pages.map((page) => page.id));
+  assert.deepEqual(descriptors.map((page) => page.density), book.pages.map((page) => page.density));
+  assert.deepEqual(descriptors.map((page) => page.surface), book.pages.map((page) => page.surface));
+  assert.deepEqual(
+    descriptors.map((page) => page.canonicalKind),
+    book.pages.map((page) => page.kind),
+  );
+  assert.deepEqual(
+    descriptors.map((page) => page.canonicalPageNumber),
+    book.pages.map((page) => page.canonicalPageNumber),
+  );
+});
+
+test("Index and year divider renderer content comes only from compiled canonical data", () => {
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
+
+  const indexDescriptor = descriptors.find((page) => page.id === "index");
+  assert.ok(indexDescriptor);
+  const indexRendered = renderDescriptorSurface(indexDescriptor);
+  assert.equal(indexRendered.surface.querySelector(".page-index-title")?.textContent, "Index");
+  const rows = [...indexRendered.surface.querySelectorAll<HTMLElement>(".page-index-row")].map((row) => ({
+    year: row.querySelector(".page-index-year")?.textContent,
+    page: row.querySelector(".page-index-number")?.textContent,
+  }));
+  assert.deepEqual(
+    rows,
+    book.indexEntries.map((entry) => ({
+      year: String(entry.year),
+      page: entry.canonicalPageNumber < 10
+        ? `0${entry.canonicalPageNumber}`
+        : String(entry.canonicalPageNumber),
+    })),
+  );
+  indexRendered.dom.window.close();
+
+  const yearDescriptor = descriptors.find((page) => page.id === "year:2020");
+  assert.ok(yearDescriptor);
+  const yearRendered = renderDescriptorSurface(yearDescriptor);
+  assert.equal(yearRendered.surface.querySelector(".page-year-number")?.textContent, "2020");
+  yearRendered.dom.window.close();
+});
+
+test("layout descriptors preserve segment identity and artwork remains image-local/unfiltered", () => {
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
+
+  const leftSpread = descriptors.find((page) => page.id === "layout:2020:spread-full:left");
+  const rightSpread = descriptors.find((page) => page.id === "layout:2020:spread-full:right");
+  assert.equal(leftSpread?.layoutSegment, "spread-left");
+  assert.equal(rightSpread?.layoutSegment, "spread-right");
+
+  assert.ok(leftSpread);
+  const rendered = renderDescriptorSurface(leftSpread);
+  const image = rendered.surface.querySelector<HTMLImageElement>("img.artwork-image");
+  assert.ok(image);
+  assert.equal(image.style.objectFit, "cover");
+  assert.equal(image.style.filter, "");
+  assert.equal([...image.classList].some((name) => name.includes("paper")), false);
+  assert.equal(image.closest(".artwork-placement")?.getAttribute("data-coordinate-space"), "spread");
+  rendered.dom.window.close();
+});

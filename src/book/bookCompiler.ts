@@ -326,7 +326,17 @@ export function compileCanonicalBook(input: CompileCanonicalBookInput): Compiled
     }
   }
 
-  if (nextCanonicalPageNumber % 2 === 1) pushCompilerBlank("tail-align");
+  // END is one dedicated physical soft leaf. Its recto must be odd/right and
+  // its verso must be the following even/left face, so content can never share
+  // either face of that physical sheet.
+  if (nextCanonicalPageNumber % 2 === 0) pushCompilerBlank("tail-align");
+  pushCanonicalPage(
+    "final-soft-recto",
+    "final-soft-recto",
+    "soft",
+    "paper",
+    { type: "structural" },
+  );
   pushCanonicalPage(
     "final-soft-blank",
     "final-soft-blank",
@@ -425,6 +435,20 @@ export function compileCanonicalBook(input: CompileCanonicalBookInput): Compiled
         year: years[0] ?? null,
         layoutIds,
         artworkIds: [...new Set(artworkIds)],
+      });
+      continue;
+    }
+
+    if (right.kind === "final-soft-recto") {
+      rawAnchors.push({
+        id: "anchor:end",
+        kind: "end",
+        leftPageId: left.id,
+        rightPageId: right.id,
+        enginePageIndex,
+        year: null,
+        layoutIds: [],
+        artworkIds: [],
       });
     }
   }

@@ -1,0 +1,91 @@
+/* Isolated visual checkpoint for review items #2, #4, #8 and #10.
+   #9 is canonical tail structure and lives in the compiler.
+   No tab ownership, tab navigation, quick-jump or whole-book reset rules belong here. */
+
+:root {
+  /* Original hard cover overhang is 8px. Add exactly 20px at the outer
+     fore-edge while leaving the 720px paper/spine geometry untouched. */
+  --nene-hard-cover-overhang: 28px;
+  --nene-hard-cover-width: 748px;
+}
+
+/* #2 — widen only the hard kraft board away from the spine. */
+.book-page--front-cover-outer .page-surface,
+.book-page--back-cover-inner .page-surface {
+  right: -28px;
+}
+
+.book-page--front-cover-inner .page-surface,
+.book-page--back-cover-outer .page-surface {
+  left: -28px;
+}
+
+.book-frame--opening-front::after,
+.book-frame--closing-front::after,
+.book-frame--open-spread::before,
+.book-frame--open-spread::after,
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  width: var(--nene-hard-cover-width);
+}
+
+.book-frame--open-spread::before,
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  left: -28px;
+}
+
+/* #4 — every year divider uses one fixed right-page center, independent of
+   tab slot geometry. */
+.page-year-number {
+  top: 50% !important;
+  right: 0;
+  left: 0;
+  transform: translateY(-50%);
+  text-align: center;
+}
+
+/* #8 — remove the old book-level overlay line. A gutter mark must belong to
+   the paper face itself so PageFlip's 3D transform and page z-order can cover
+   it naturally during every turn. */
+.book-frame--open-spread .book-live::after {
+  content: none !important;
+}
+
+.book-frame--open-spread .book-page--surface-paper.--left .page-surface::after,
+.book-frame--open-spread .book-page--surface-paper.--right .page-surface::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 1px;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    rgba(117, 109, 99, .010),
+    rgba(117, 109, 99, .026) 18%,
+    rgba(117, 109, 99, .032) 50%,
+    rgba(117, 109, 99, .026) 82%,
+    rgba(117, 109, 99, .010)
+  );
+}
+
+.book-frame--open-spread .book-page--surface-paper.--left .page-surface::after {
+  right: 0;
+}
+
+.book-frame--open-spread .book-page--surface-paper.--right .page-surface::after {
+  left: 0;
+}
+
+/* #10 — at the END anchor there are no buried paper faces remaining on the
+   right. The old 2px kraft paint patched the wrong layer: the white hairline
+   is the exhausted PaperStack protruding beyond the exposed back board. Hide
+   that physical stack before and throughout the END turn, then keep it absent
+   once the inside back cover is exposed. */
+.book-frame--open-spread:has(.book-page--final-soft-recto.--simple) .paper-stack--right,
+.book-frame--open-spread:has(.book-page--final-soft-recto[style*="display: block"]) .paper-stack--right,
+.book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
+  opacity: 0 !important;
+  width: 0 !important;
+  box-shadow: none !important;
+}

@@ -77,7 +77,7 @@ const years: readonly YearSection[] = [
   },
 ];
 
-test("Task 2 compiler produces the hand-calculated canonical book and all three alignment blanks", () => {
+test("Task 2 compiler produces the hand-calculated canonical book with a dedicated final soft leaf", () => {
   const book = compileCanonicalBook({ artworks, years });
 
   assert.deepEqual(
@@ -99,7 +99,7 @@ test("Task 2 compiler produces the hand-calculated canonical book and all three 
       "year-divider-blank",
       "year-divider",
       "layout",
-      "compiler-blank",
+      "final-soft-recto",
       "final-soft-blank",
       "back-cover-inner",
       "back-cover-outer",
@@ -132,7 +132,7 @@ test("Task 2 compiler produces the hand-calculated canonical book and all three 
       { number: 12, side: "left", kind: "year-divider-blank" },
       { number: 13, side: "right", kind: "year-divider" },
       { number: 14, side: "left", kind: "layout" },
-      { number: 15, side: "right", kind: "compiler-blank" },
+      { number: 15, side: "right", kind: "final-soft-recto" },
       { number: 16, side: "left", kind: "final-soft-blank" },
     ],
   );
@@ -143,7 +143,6 @@ test("Task 2 compiler produces the hand-calculated canonical book and all three 
     [
       { type: "compiler-blank", reason: "spread-align" },
       { type: "compiler-blank", reason: "year-align" },
-      { type: "compiler-blank", reason: "tail-align" },
     ],
   );
 
@@ -194,7 +193,7 @@ test("Task 2 compiler produces the hand-calculated canonical book and all three 
   }
 });
 
-test("tail alignment blank is omitted when the next canonical slot is already even and two single layouts share one spread anchor", () => {
+test("tail alignment reserves an odd/right END recto when content ends on an odd/right face", () => {
   const localArtworks = [artwork("x", 2020), artwork("y", 2020)];
   const localYears: YearSection[] = [
     {
@@ -208,11 +207,21 @@ test("tail alignment blank is omitted when the next canonical slot is already ev
 
   const book = compileCanonicalBook({ artworks: localArtworks, years: localYears });
   const compilerBlanks = book.pages.filter((page) => page.kind === "compiler-blank");
-  assert.deepEqual(compilerBlanks, []);
+  assert.deepEqual(
+    compilerBlanks.map((page) => page.ref),
+    [{ type: "compiler-blank", reason: "tail-align" }],
+  );
+
+  const finalRecto = book.pages.find((page) => page.kind === "final-soft-recto");
+  assert.equal(finalRecto?.canonicalPageNumber, 9);
+  assert.equal(finalRecto?.side, "right");
 
   const finalBlank = book.pages.find((page) => page.kind === "final-soft-blank");
-  assert.equal(finalBlank?.canonicalPageNumber, 8);
+  assert.equal(finalBlank?.canonicalPageNumber, 10);
   assert.equal(finalBlank?.side, "left");
+
+  const endAnchor = book.anchors.find((anchor) => anchor.kind === "end");
+  assert.equal(endAnchor?.rightPageId, "final-soft-recto");
 
   const contentAnchor = book.anchors.find(
     (anchor) => anchor.kind === "content" && anchor.artworkIds.includes("x"),

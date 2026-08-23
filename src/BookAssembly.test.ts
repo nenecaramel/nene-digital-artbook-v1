@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  ASSEMBLY_BOOK,
+  ASSEMBLY_PAGE_DESCRIPTORS,
+  ASSEMBLY_TABS,
+  currentAnchorForEnginePageIndex,
+} from "./BookAssembly";
+import { paperStackThickness } from "./book/paperStack";
+
+test("BookAssembly is driven by one compiled canonical fixture book", () => {
+  assert.deepEqual(
+    ASSEMBLY_PAGE_DESCRIPTORS.map((page) => page.id),
+    ASSEMBLY_BOOK.pages.map((page) => page.id),
+  );
+  assert.equal(ASSEMBLY_TABS.filter((tab) => tab.kind === "index").length, 1);
+  assert.equal(ASSEMBLY_TABS.filter((tab) => tab.kind === "final").length, 1);
+  assert.equal(
+    ASSEMBLY_TABS.filter((tab) => tab.kind === "year").length,
+    ASSEMBLY_BOOK.indexEntries.length,
+  );
+});
+
+test("stable engine page indices resolve canonical anchors and PaperStack consumes their progress", () => {
+  for (const anchor of ASSEMBLY_BOOK.anchors) {
+    const resolved = currentAnchorForEnginePageIndex(ASSEMBLY_BOOK, anchor.enginePageIndex);
+    assert.equal(resolved?.id, anchor.id);
+    assert.deepEqual(paperStackThickness(resolved!.bookProgress), {
+      left: 18 * resolved!.bookProgress,
+      right: 18 * (1 - resolved!.bookProgress),
+    });
+  }
+
+  assert.equal(currentAnchorForEnginePageIndex(ASSEMBLY_BOOK, -1), null);
+});
