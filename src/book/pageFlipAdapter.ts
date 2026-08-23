@@ -1,6 +1,6 @@
 import * as pageFlipModule from "page-flip";
 import { buildPhysicalLeafClip, type LeafClipRole } from "./physicalLeafClip";
-import { syncPhysicalTabFacesForFrame } from "./physicalTabFrameSync";
+import { syncPhysicalTabFacesForFrame, type PhysicalTabFramePoint } from "./physicalTabFrameSync";
 import type {
   AdapterFlipEvent,
   AdapterStateEvent,
@@ -54,10 +54,19 @@ type PhysicalLeafPage = {
   getElement: () => HTMLElement;
 };
 
+type PhysicalLeafCalculation = {
+  getBottomClipArea: () => Array<PhysicalTabFramePoint | null>;
+};
+
+type PhysicalLeafFlipController = {
+  getCalculation: () => PhysicalLeafCalculation | null;
+};
+
 type PhysicalLeafRender = {
   drawFrame: () => void;
   flippingPage: PhysicalLeafPage | null;
   bottomPage: PhysicalLeafPage | null;
+  getRect: () => { pageWidth: number };
 };
 
 type PageFlipInternals = PageFlipInstance & {
@@ -68,6 +77,7 @@ type PageFlipInternals = PageFlipInstance & {
     startZIndex: number;
   };
   getRender: () => PhysicalLeafRender;
+  getFlipController: () => PhysicalLeafFlipController;
 };
 
 function cssNumber(node: HTMLElement, property: string): number | null {
@@ -119,15 +129,29 @@ function installPhysicalLeafDrawWrappers(instance: PageFlipInstance): void {
   }
 }
 
+function validRevealArea(
+  calculation: PhysicalLeafCalculation | null,
+): PhysicalTabFramePoint[] | null {
+  if (!calculation) return null;
+  return calculation
+    .getBottomClipArea()
+    .filter((point): point is PhysicalTabFramePoint => point !== null);
+}
+
 function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLElement): void {
-  const render = (instance as PageFlipInternals).getRender();
+  const internals = instance as PageFlipInternals;
+  const render = internals.getRender();
+  const flipController = internals.getFlipController();
   const originalDrawFrame = render.drawFrame.bind(render);
 
   render.drawFrame = () => {
     originalDrawFrame();
+    const calculation = flipController.getCalculation();
     syncPhysicalTabFacesForFrame(host, {
       flipping: render.flippingPage?.getElement() ?? null,
       bottom: render.bottomPage?.getElement() ?? null,
+      flippingRevealArea: validRevealArea(calculation),
+      pageWidth: render.getRect().pageWidth,
     });
   };
 }
