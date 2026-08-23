@@ -151,33 +151,49 @@
   opacity: 1;
 }
 
-.physical-tabs-portal {
+/* Buried leaf tabs live on the physical left/right paper-stack edges. These
+   rails sit below PageFlip's page content, so the portion buried inside the
+   book is naturally occluded instead of floating above the spread. */
+.physical-tab-stack {
   position: absolute;
   top: 8px;
-  left: 0;
-  z-index: 25;
-  width: 1440px;
+  z-index: 1;
+  width: 0;
   height: 960px;
+  overflow: visible;
   transform: translateX(0);
   pointer-events: none;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
-.book-frame--closed-front-centered .physical-tabs-portal {
+.physical-tab-stack--left {
+  left: 0;
+}
+
+.physical-tab-stack--right {
+  left: 1440px;
+}
+
+/* Closed front uses the same local shell translation as .book-live. */
+.book-frame--closed-front-centered .physical-tab-stack {
   transform: translateX(-364px);
 }
 
-.book-frame--moving-to-right-slot .physical-tabs-portal {
+.book-frame--moving-to-right-slot .physical-tab-stack {
   transform: translateX(0);
   transition: transform 420ms cubic-bezier(.22,.61,.36,1);
 }
 
-.book-frame--moving-front-to-center .physical-tabs-portal {
+.book-frame--moving-front-to-center .physical-tab-stack {
   transform: translateX(-364px);
   transition: transform 420ms cubic-bezier(.22,.61,.36,1);
 }
 
-.book-frame--rotating-to-right .physical-tabs-portal,
-.book-frame--recentering .physical-tabs-portal {
+/* During the 180deg closed-shell reset the live PageFlip book is hidden. Do
+   not leave a flat tab rail floating above that 3D shell. */
+.book-frame--rotating-to-right .physical-tab-stack,
+.book-frame--recentering .physical-tab-stack {
   visibility: hidden;
 }
 
@@ -185,31 +201,42 @@
   --tab-hit-width: max(54px, calc(36px / var(--book-scale, 1)));
   --tab-hit-height: max(30px, calc(36px / var(--book-scale, 1)));
   position: absolute;
-  z-index: 40;
   top: calc(var(--tab-center-y) - var(--tab-hit-height) / 2);
   width: var(--tab-hit-width);
   height: var(--tab-hit-height);
   margin: 0;
   padding: 0;
-  cursor: pointer;
   border: 0;
   outline: 0;
   background: transparent;
-  pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
+}
+
+.physical-tab[data-owner="stack"] {
+  z-index: var(--tab-stack-layer);
+}
+
+.physical-tab[data-owner="page"] {
+  z-index: 40;
+}
+
+.physical-tab[data-tab-kind="year"] {
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .physical-tab[data-tab-kind="index"],
 .physical-tab[data-tab-kind="final"] {
   cursor: default;
+  pointer-events: none;
 }
 
 .physical-tab[data-side="right"] {
-  right: calc((var(--tab-hit-width) - (54px - var(--tab-protrusion))) * -1);
+  right: calc(var(--tab-protrusion) * -1);
 }
 
 .physical-tab[data-side="left"] {
-  left: calc((var(--tab-hit-width) - (54px - var(--tab-protrusion))) * -1);
+  left: calc(var(--tab-protrusion) * -1);
 }
 
 .physical-tab__visual {
@@ -233,14 +260,14 @@
 }
 
 .physical-tab[data-side="right"] .physical-tab__visual {
-  left: 0;
-}
-
-.physical-tab[data-side="left"] .physical-tab__visual {
   right: 0;
 }
 
-.physical-tab:focus-visible .physical-tab__visual {
+.physical-tab[data-side="left"] .physical-tab__visual {
+  left: 0;
+}
+
+.physical-tab[data-tab-kind="year"]:focus-visible .physical-tab__visual {
   box-shadow:
     0 2px 5px rgba(41, 35, 28, .10),
     0 0 0 2px rgba(40, 36, 31, .55);
@@ -324,7 +351,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .physical-tabs-portal,
+  .physical-tab-stack,
   .year-jump-hint {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
