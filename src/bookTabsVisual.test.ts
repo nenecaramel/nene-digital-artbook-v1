@@ -32,6 +32,17 @@ test("hidden owner pages expose only their physical tab protrusion", () => {
   );
 });
 
+test("one physical tab face is visible during forward and reverse leaf turns", () => {
+  assert.match(
+    assemblyCss,
+    /\.book-page\[data-tab-parked-side="right"\]:has\(\+ \.book-page\[style\*="z-index: 5"\] > \.physical-tab\[data-tab-face="verso"\]\)[\s\S]*> \.physical-tab\[data-tab-face="recto"\][\s\S]*visibility:\s*hidden/s,
+  );
+  assert.match(
+    assemblyCss,
+    /\.book-page\[style\*="z-index: 5"\]:has\(> \.physical-tab\[data-tab-face="recto"\]\)[\s\S]*\+ \.book-page\[data-tab-parked-side="left"\][\s\S]*> \.physical-tab\[data-tab-face="verso"\][\s\S]*visibility:\s*hidden/s,
+  );
+});
+
 test("tab visual geometry is anchored by protrusion on the owning page fore-edge", () => {
   assert.match(
     assemblyCss,
