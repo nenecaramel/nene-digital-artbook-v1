@@ -43,38 +43,49 @@
   text-align: center;
 }
 
-/* #8 — a nearly imperceptible center crease. It is visual only and cannot
-   participate in hit-testing or page state. */
+/* #8 — remove the old book-level overlay line. A gutter mark must belong to
+   the paper face itself so PageFlip's 3D transform and page z-order can cover
+   it naturally during every turn. */
 .book-frame--open-spread .book-live::after {
+  content: none !important;
+}
+
+.book-frame--open-spread .book-page--surface-paper.--left .page-surface::after,
+.book-frame--open-spread .book-page--surface-paper.--right .page-surface::after {
   position: absolute;
   top: 0;
-  left: 720px;
-  z-index: 999;
+  bottom: 0;
+  z-index: 3;
   width: 1px;
-  height: 960px;
   pointer-events: none;
   content: "";
   background: linear-gradient(
     to bottom,
-    rgba(117, 109, 99, .018),
-    rgba(117, 109, 99, .042) 18%,
-    rgba(117, 109, 99, .048) 50%,
-    rgba(117, 109, 99, .042) 82%,
-    rgba(117, 109, 99, .018)
+    rgba(117, 109, 99, .010),
+    rgba(117, 109, 99, .026) 18%,
+    rgba(117, 109, 99, .032) 50%,
+    rgba(117, 109, 99, .026) 82%,
+    rgba(117, 109, 99, .010)
   );
 }
 
-/* #10 — seal the outermost pixels of the inside back board with kraft. This
-   prevents the white paper behind it from appearing as a one-frame hairline
-   when the END leaf finishes its turn. */
-.book-page--back-cover-inner .page-surface::after {
-  position: absolute;
-  top: 0;
+.book-frame--open-spread .book-page--surface-paper.--left .page-surface::after {
   right: 0;
-  bottom: 0;
-  z-index: 5;
-  width: 2px;
-  pointer-events: none;
-  content: "";
-  background: var(--nene-kraft);
+}
+
+.book-frame--open-spread .book-page--surface-paper.--right .page-surface::after {
+  left: 0;
+}
+
+/* #10 — at the END anchor there are no buried paper faces remaining on the
+   right. The old 2px kraft paint patched the wrong layer: the white hairline
+   is the exhausted PaperStack protruding beyond the exposed back board. Hide
+   that physical stack before and throughout the END turn, then keep it absent
+   once the inside back cover is exposed. */
+.book-frame--open-spread:has(.book-page--final-soft-recto.--simple) .paper-stack--right,
+.book-frame--open-spread:has(.book-page--final-soft-recto[style*="display: block"]) .paper-stack--right,
+.book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
+  opacity: 0 !important;
+  width: 0 !important;
+  box-shadow: none !important;
 }
