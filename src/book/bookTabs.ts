@@ -4,7 +4,7 @@ export const TAB_SLOT_FIRST_CENTER_Y = 150;
 export const TAB_SLOT_STEP = 38;
 export const YEAR_TAB_FIRST_SLOT_INDEX = 0;
 export const INDEX_TAB_SLOT_INDEX = -1;
-export const TAB_FIXED_PROTRUSION = 22;
+export const TAB_FIXED_PROTRUSION = 33;
 export const TAB_VISUAL_WIDTH_BASE = 81;
 
 const TAB_VISUAL_WIDTH_OFFSETS = [0, 1, -1, 2, -2] as const;
