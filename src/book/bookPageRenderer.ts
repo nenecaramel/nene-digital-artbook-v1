@@ -6,7 +6,6 @@ import type {
   CompiledBook,
 } from "./bookModel";
 import { resolveLayoutArtworkRects, sliceSpreadRectForPage } from "./layoutRenderer";
-import { tabSlotCenterY } from "./bookTabs";
 import type { EnginePageDescriptor } from "./types";
 import {
   ARTWORK_DETAIL_REQUEST_EVENT,
@@ -214,6 +213,7 @@ function pageLabel(page: BookPage): string {
     case "year-divider": return page.ref.type === "year-divider" ? `${page.ref.year} divider` : "year divider";
     case "layout": return page.ref.type === "layout" ? `${page.ref.year} ${page.ref.layoutId}` : "artwork layout";
     case "compiler-blank": return "compiler alignment blank";
+    case "final-soft-recto": return "final soft recto";
     case "final-soft-blank": return "final soft blank";
     case "back-cover-inner": return "inside back cover";
     case "back-cover-outer": return "NENE back cover";
@@ -247,10 +247,7 @@ function renderStructuralSurface(
       break;
     case "year-divider":
       if (page.ref.type === "year-divider") {
-        const dividerYear = page.ref.year;
-        const node = appendSpan(surface, "page-year-number", String(dividerYear));
-        const slotIndex = book.indexEntries.findIndex((entry) => entry.year === dividerYear);
-        node.style.top = `${tabSlotCenterY(Math.max(0, slotIndex))}px`;
+        appendSpan(surface, "page-year-number", String(page.ref.year));
       }
       break;
     case "layout":
