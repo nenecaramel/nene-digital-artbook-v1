@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  COVER_SLOT_CENTER_OFFSET,
   DESIGN_SPREAD_WIDTH,
+  HARD_COVER_FORE_EDGE_OVERHANG,
   HARD_COVER_HEIGHT,
   HARD_COVER_WIDTH,
   SHADOW_SAFE_ZONE,
@@ -10,10 +12,15 @@ import {
   TASK1_BOOK_BOUNDS,
 } from "./bookGeometry";
 
-test("Task 1 fit bounds are derived from the fixed spread shell, not extra page-center slots", () => {
-  assert.equal(HARD_COVER_WIDTH, 728);
+test("fit bounds include the widened outer hard-cover fore-edges without moving Task 1 slots", () => {
+  assert.equal(HARD_COVER_FORE_EDGE_OVERHANG, 28);
+  assert.equal(HARD_COVER_WIDTH, 748);
   assert.equal(HARD_COVER_HEIGHT, 976);
-  assert.equal(TASK1_BOOK_BOUNDS.width, DESIGN_SPREAD_WIDTH + 16 + SHADOW_SAFE_ZONE * 2);
+  assert.equal(COVER_SLOT_CENTER_OFFSET, 364);
+  assert.equal(
+    TASK1_BOOK_BOUNDS.width,
+    DESIGN_SPREAD_WIDTH + HARD_COVER_FORE_EDGE_OVERHANG * 2 + SHADOW_SAFE_ZONE * 2,
+  );
   assert.equal(TASK1_BOOK_BOUNDS.height, HARD_COVER_HEIGHT + SHADOW_SAFE_ZONE * 2);
 });
 
