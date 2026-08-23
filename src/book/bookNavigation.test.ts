@@ -73,10 +73,15 @@ test("INDEX, year, and END tabs resolve through canonical anchors", () => {
   const yearTab = tabs.find((tab) => tab.kind === "year" && tab.year === 2021)!;
   const endTab = tabs.find((tab) => tab.kind === "final")!;
 
-  assert.equal(targetAnchorForTab(book, indexTab).kind, "index");
-  assert.equal(targetAnchorForTab(book, yearTab).kind, "year-divider");
-  assert.equal(targetAnchorForTab(book, yearTab).year, 2021);
-  assert.equal(targetAnchorForTab(book, endTab).kind, "end");
+  const indexTarget = targetAnchorForTab(book, indexTab);
+  const yearTarget = targetAnchorForTab(book, yearTab);
+  const endTarget = targetAnchorForTab(book, endTab);
+
+  assert.equal(indexTarget.kind, "index");
+  assert.equal(yearTarget.kind, "year-divider");
+  assert.equal(yearTarget.year, 2021);
+  assert.equal(endTarget.rightPageId, endTab.rectoPageId);
+  assert.equal(endTarget.enginePageIndex, book.pageIndexById[endTab.rectoPageId] - 1);
 });
 
 test("active year exists only for settled open divider/content anchors", () => {
