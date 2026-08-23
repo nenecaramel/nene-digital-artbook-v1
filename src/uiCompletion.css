@@ -1,5 +1,279 @@
-/* Task 7–9 final UI layer. Task 9 will expand this file and remove obsolete
-   visual overrides rather than stacking more ad-hoc files. */
+/* Task 9 is the final visual authority. Earlier files keep proven mechanics;
+   this layer owns the complete V1 appearance and accessibility skin. */
+
+:root {
+  --nene-stage: #ece9e3;
+  --nene-paper: #f7f4ec;
+  --nene-kraft: #b79a72;
+  --nene-kraft-edge: #9d7f5c;
+  --nene-ink: #28241f;
+  --nene-muted-ink: #756d63;
+  --nene-tab: #e7ddcc;
+  --nene-book-shadow: 0 28px 58px rgba(41, 35, 28, .18), 0 8px 18px rgba(41, 35, 28, .10);
+  --nene-focus: rgba(40, 36, 31, .54);
+}
+
+html,
+body,
+#root,
+.book-app {
+  color: var(--nene-ink);
+  background: var(--nene-stage);
+}
+
+.book-stage {
+  background: var(--nene-stage);
+}
+
+/* ---------- physical book surfaces ---------- */
+
+.book-page--surface-paper .page-surface {
+  background-color: var(--nene-paper);
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(117, 109, 99, .024) 0 .55px, transparent .7px),
+    radial-gradient(circle at 72% 64%, rgba(117, 109, 99, .018) 0 .5px, transparent .65px);
+  background-size: 17px 21px, 23px 29px;
+}
+
+.book-page--surface-kraft .page-surface,
+.closed-shell__face {
+  color: var(--nene-ink);
+  background-color: var(--nene-kraft);
+  background-image:
+    radial-gradient(circle at 20% 28%, rgba(82, 61, 42, .038) 0 .65px, transparent .8px),
+    radial-gradient(circle at 74% 60%, rgba(247, 244, 236, .032) 0 .55px, transparent .7px);
+  background-size: 19px 23px, 29px 31px;
+}
+
+/* A cover edge is read from thickness, tone and shadow — never from a drawn
+   front-face outline. */
+.book-page--surface-kraft .page-surface {
+  box-shadow: none;
+}
+
+.book-page--surface-kraft.--simple .page-surface {
+  box-shadow: var(--nene-book-shadow);
+}
+
+.book-frame--open-spread .book-page--surface-kraft.--simple .page-surface {
+  box-shadow: none;
+}
+
+.book-frame--opening-front::after,
+.book-frame--closing-front::after,
+.book-frame--open-spread::before,
+.book-frame--open-spread::after,
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  background-color: var(--nene-kraft);
+  box-shadow: 0 16px 34px rgba(41, 35, 28, .10);
+}
+
+/* ---------- cover / title / index / year ---------- */
+
+.page-cover-title {
+  position: absolute;
+  top: 120px;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  color: var(--nene-ink);
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .18em;
+  text-align: center;
+}
+
+.page-cover-years {
+  position: absolute;
+  top: 190px;
+  left: 0;
+  width: 100%;
+  color: var(--nene-ink);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .12em;
+  text-align: center;
+}
+
+.page-cover-sticker-placeholder {
+  position: absolute;
+  right: 56px;
+  bottom: 64px;
+  display: grid;
+  width: 98px;
+  height: 98px;
+  place-items: center;
+  transform: rotate(-3deg);
+  border: 0;
+  border-radius: 50%;
+  color: rgba(40, 36, 31, .66);
+  background: rgba(247, 244, 236, .82);
+  box-shadow: 0 4px 10px rgba(41, 35, 28, .11);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .08em;
+}
+
+.book-page--title-recto .page-surface {
+  gap: 16px;
+}
+
+.page-title-mark {
+  color: var(--nene-ink);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .18em;
+}
+
+.page-title-year {
+  color: var(--nene-ink);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.page-index-title {
+  position: absolute;
+  top: 120px;
+  right: 88px;
+  left: 88px;
+  color: var(--nene-ink);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.page-index-rows {
+  position: absolute;
+  top: 184px;
+  right: 88px;
+  left: 88px;
+}
+
+.page-index-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  height: 36px;
+  color: var(--nene-ink);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 36px;
+}
+
+.page-index-leader {
+  align-self: center;
+  margin: 0 12px;
+  border: 0;
+  border-bottom: 1px dotted rgba(117, 109, 99, .55);
+}
+
+.page-index-number {
+  color: var(--nene-muted-ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-year-number {
+  position: absolute;
+  right: 88px;
+  transform: translateY(-50%);
+  color: var(--nene-ink);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-cover-mark {
+  color: rgba(40, 36, 31, .68);
+}
+
+/* ---------- artwork ---------- */
+
+.artwork-placement {
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: zoom-in;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.artwork-placement:focus-visible {
+  box-shadow: 0 0 0 2px var(--nene-focus);
+}
+
+.artwork-image {
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ---------- paper stack ---------- */
+
+.paper-stack {
+  background:
+    repeating-linear-gradient(
+      to right,
+      rgba(157, 127, 92, .13) 0 1px,
+      transparent 1px 3px
+    ),
+    var(--nene-paper);
+  box-shadow: 0 5px 11px rgba(41, 35, 28, .07);
+}
+
+/* ---------- physical tabs ---------- */
+
+.physical-tab__visual {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 54px;
+  height: 30px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 1px;
+  color: var(--nene-ink);
+  background: var(--nene-tab);
+  box-shadow: 0 1px 3px rgba(41, 35, 28, .10);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: box-shadow 120ms ease, font-weight 120ms ease;
+}
+
+.physical-tab[data-owner="stack"] .physical-tab__visual {
+  box-shadow: 0 1px 2px rgba(41, 35, 28, .08);
+}
+
+.physical-tab[data-active="true"] .physical-tab__visual {
+  font-weight: 600;
+  box-shadow: 0 2px 5px rgba(41, 35, 28, .10);
+}
+
+.physical-tab[data-tab-kind="year"]:hover .physical-tab__visual {
+  box-shadow: 0 2px 5px rgba(41, 35, 28, .12);
+}
+
+.physical-tab[data-tab-kind="year"]:focus-visible .physical-tab__visual {
+  box-shadow:
+    0 2px 5px rgba(41, 35, 28, .10),
+    0 0 0 2px var(--nene-focus);
+}
+
+/* ---------- outside-book UI ---------- */
 
 .speaker-control {
   position: fixed;
@@ -14,20 +288,24 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  color: rgba(40, 36, 31, .68);
+  color: rgba(40, 36, 31, .58);
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition: color 140ms ease;
 }
 
 .speaker-control:hover {
-  color: rgba(40, 36, 31, .9);
-  background: rgba(247, 244, 236, .42);
+  color: rgba(40, 36, 31, .88);
+  background: transparent;
+}
+
+.speaker-control[data-enabled="false"] {
+  color: rgba(117, 109, 99, .48);
 }
 
 .speaker-control:focus-visible {
-  outline: 1px solid rgba(40, 36, 31, .54);
+  outline: 1px solid var(--nene-focus);
   outline-offset: 2px;
 }
 
@@ -45,18 +323,16 @@
   stroke-linejoin: round;
 }
 
-/* The image remains passive; the artwork placement is the one semantic/detail
-   target. A single pointer action has no handler, preserving page-turn rules. */
-.artwork-placement {
-  pointer-events: auto;
-  cursor: zoom-in;
-  outline: 0;
-  -webkit-tap-highlight-color: transparent;
+.book-hint {
+  color: rgba(40, 36, 31, .46);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .02em;
+  text-align: center;
 }
 
-.artwork-placement:focus-visible {
-  box-shadow: 0 0 0 2px rgba(40, 36, 31, .42);
-}
+/* ---------- Artwork Detail ---------- */
 
 .artwork-detail {
   position: fixed;
@@ -69,8 +345,8 @@
     max(28px, calc(env(safe-area-inset-bottom) + 20px))
     max(28px, calc(env(safe-area-inset-left) + 20px));
   place-items: center;
-  color: #28241f;
-  background: rgba(236, 233, 227, .94);
+  color: var(--nene-ink);
+  background: rgba(236, 233, 227, .965);
 }
 
 .artwork-detail__panel {
@@ -86,6 +362,7 @@
   display: grid;
   min-width: 0;
   min-height: 0;
+  padding: 18px 34px 0;
   place-items: center;
 }
 
@@ -94,18 +371,19 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  box-shadow: 0 12px 34px rgba(41, 35, 28, .09);
   user-select: none;
   -webkit-user-drag: none;
 }
 
 .artwork-detail__meta {
   display: flex;
-  min-height: 38px;
-  padding-top: 14px;
+  min-height: 42px;
+  padding-top: 15px;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  color: rgba(40, 36, 31, .62);
+  color: rgba(40, 36, 31, .60);
   font-size: 13px;
   font-weight: 400;
   line-height: 1.2;
@@ -115,13 +393,13 @@
 .artwork-detail__meta span + span::before {
   margin-right: 14px;
   content: "·";
-  color: rgba(40, 36, 31, .35);
+  color: rgba(40, 36, 31, .30);
 }
 
 .artwork-detail__close {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: 0;
+  right: 0;
   z-index: 2;
   display: grid;
   width: 42px;
@@ -131,7 +409,7 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  color: rgba(40, 36, 31, .66);
+  color: rgba(40, 36, 31, .58);
   background: transparent;
   cursor: pointer;
   font-size: 27px;
@@ -141,17 +419,59 @@
 }
 
 .artwork-detail__close:hover {
-  color: #28241f;
-  background: rgba(247, 244, 236, .48);
+  color: var(--nene-ink);
+  background: transparent;
 }
 
 .artwork-detail__close:focus-visible {
-  outline: 1px solid rgba(40, 36, 31, .54);
+  outline: 1px solid var(--nene-focus);
   outline-offset: 2px;
 }
 
 body[data-artwork-detail-open="true"] .book-stage {
   pointer-events: none;
+}
+
+/* ---------- terminal closed shell ---------- */
+
+.closed-shell::before {
+  background:
+    linear-gradient(
+      to right,
+      var(--nene-kraft-edge) 0 3px,
+      var(--nene-paper) 3px 21px,
+      var(--nene-kraft-edge) 21px 24px
+    );
+  box-shadow: inset 0 0 0 1px rgba(117, 109, 99, .08);
+}
+
+.closed-shell__face {
+  border: 0;
+  border-radius: 4px;
+  box-shadow: var(--nene-book-shadow);
+}
+
+.closed-shell__face--front {
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.closed-shell__face--front small {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .12em;
+}
+
+.closed-shell__face--back {
+  color: rgba(40, 36, 31, .68);
+}
+
+/* Fast year-jump hint is paper, not a new UI card. */
+.year-jump-hint {
+  background: var(--nene-paper);
+  box-shadow: 0 14px 28px rgba(41, 35, 28, .10);
 }
 
 @media (max-width: 720px) {
@@ -166,10 +486,15 @@ body[data-artwork-detail-open="true"] .book-stage {
   .artwork-detail__panel {
     height: 100%;
   }
+
+  .artwork-detail__image-wrap {
+    padding: 18px 18px 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .speaker-control {
+  .speaker-control,
+  .physical-tab__visual {
     transition-duration: 1ms !important;
   }
 }
