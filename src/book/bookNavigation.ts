@@ -14,9 +14,6 @@ export type AnchorJumpPlan = {
   targetEnginePageIndex: number;
 };
 
-/** @deprecated Task #12 generalized all physical-tab navigation to canonical anchors. */
-export type YearJumpDirection = AnchorJumpDirection;
-
 export type IndexRow = {
   year: number;
   pageNumber: number;
@@ -42,9 +39,9 @@ export function targetAnchorForTab(book: CompiledBook, tab: PhysicalTab): Logica
     const anchorId = book.yearToAnchorId[String(tab.year)];
     target = anchorId ? book.anchorById[anchorId] : undefined;
   } else if (tab.kind === "final") {
-    // The END recto can share a spread with the last content page. In that
-    // fixture shape the canonical spread is a content anchor, not anchor:end,
-    // so physical ownership is the stable target identity.
+    // END recto can share a spread with the last content page. In that shape
+    // the canonical spread is a content anchor rather than anchor:end, so the
+    // physical END recto page is the stable canonical target identity.
     target = book.anchors.find((anchor) => anchor.rightPageId === tab.rectoPageId);
   }
 
@@ -83,15 +80,6 @@ export function planAnchorJump(
     targetAnchorId: targetAnchor.id,
     targetEnginePageIndex: targetAnchor.enginePageIndex,
   };
-}
-
-/** @deprecated Use planAnchorJump so INDEX / YYYY / END share one planner. */
-export function planYearJump(
-  currentAnchor: LogicalAnchor,
-  targetAnchor: LogicalAnchor,
-  anchors: readonly LogicalAnchor[],
-): AnchorJumpPlan {
-  return planAnchorJump(currentAnchor, targetAnchor, anchors);
 }
 
 export function indexRows(book: CompiledBook): readonly IndexRow[] {
