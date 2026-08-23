@@ -150,6 +150,12 @@ function validateInput(input: CompileCanonicalBookInput): void {
         if (item.placement) {
           assertNormalizedRect(item.placement, `Layout ${layout.id}`);
           if (
+            item.placement.rotationDeg !== undefined &&
+            !isFiniteNumber(item.placement.rotationDeg)
+          ) {
+            throw new Error(`Layout ${layout.id} has an invalid rotation`);
+          }
+          if (
             layout.layout === "collage" &&
             item.placement.rotationDeg !== undefined &&
             (item.placement.rotationDeg < -2 || item.placement.rotationDeg > 2)
@@ -164,6 +170,12 @@ function validateInput(input: CompileCanonicalBookInput): void {
           }
         }
       }
+    }
+  }
+
+  for (const artwork of artworkById.values()) {
+    if (!artwork.hidden && !usedArtworkIds.has(artwork.id)) {
+      throw new Error(`Dangling artwork ${artwork.id} is not assigned to any layout`);
     }
   }
 }
