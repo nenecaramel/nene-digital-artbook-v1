@@ -151,52 +151,6 @@
   opacity: 1;
 }
 
-/* Buried leaf tabs live on the physical left/right paper-stack edges. These
-   rails sit below PageFlip's page content, so the portion buried inside the
-   book is naturally occluded instead of floating above the spread. */
-.physical-tab-stack {
-  position: absolute;
-  top: 8px;
-  z-index: 1;
-  width: 0;
-  height: 960px;
-  overflow: visible;
-  transform: translateX(0);
-  pointer-events: none;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.physical-tab-stack--left {
-  left: 0;
-}
-
-.physical-tab-stack--right {
-  left: 1440px;
-}
-
-/* Closed front uses the same local shell translation as .book-live. */
-.book-frame--closed-front-centered .physical-tab-stack {
-  transform: translateX(-364px);
-}
-
-.book-frame--moving-to-right-slot .physical-tab-stack {
-  transform: translateX(0);
-  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
-}
-
-.book-frame--moving-front-to-center .physical-tab-stack {
-  transform: translateX(-364px);
-  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
-}
-
-/* During the 180deg closed-shell reset the live PageFlip book is hidden. Do
-   not leave a flat tab rail floating above that 3D shell. */
-.book-frame--rotating-to-right .physical-tab-stack,
-.book-frame--recentering .physical-tab-stack {
-  visibility: hidden;
-}
-
 .physical-tab {
   --tab-hit-width: max(54px, calc(36px / var(--book-scale, 1)));
   --tab-hit-height: max(30px, calc(36px / var(--book-scale, 1)));
@@ -212,11 +166,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.physical-tab[data-owner="stack"] {
-  z-index: var(--tab-stack-layer);
-}
-
-.physical-tab[data-owner="page"] {
+.physical-tab[data-owner="leaf-page"] {
   z-index: 40;
 }
 
@@ -351,7 +301,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .physical-tab-stack,
   .year-jump-hint {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;
