@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ECE9E3" />
+  <title>NENE PR9 corrected tab geometry</title>
+  <script>
+    async function gunzip64(text) {
+      const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return await new Response(stream).text();
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      try {
+        const css64 = (await (await fetch("./preview-assets/css.txt")).text()).trim();
+        const css = await gunzip64(css64);
+        const style = document.createElement("style");
+        style.textContent = css;
+        document.head.append(style);
+
+        const names = [
+          "js0.txt", "js1.txt", "js2.txt", "js3.txt", "js4.txt",
+          "js5a.txt", "js5b.txt", "js5c.txt", "js6.txt"
+        ];
+        const parts = await Promise.all(
+          names.map(async (name) => (await (await fetch(`./preview-assets/${name}`)).text()).trim())
+        );
+        const js = await gunzip64(parts.join(""));
+        const moduleUrl = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+        await import(moduleUrl);
+      } catch (error) {
+        const pre = document.createElement("pre");
+        pre.style.cssText = "white-space:pre-wrap;padding:20px;font:14px/1.5 monospace";
+        pre.textContent = `Preview load failed: ${String(error)}`;
+        document.body.replaceChildren(pre);
+      }
+    });
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+</body>
+</html>
