@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compileCanonicalBook } from "./bookCompiler";
-import type { Artwork, YearSection } from "./bookModel";
+import type { Artwork, BookLayoutEntry, YearSection } from "./bookModel";
 
 function artwork(id: string, year: number): Artwork {
   return {
@@ -192,4 +192,300 @@ test("Task 2 compiler produces the hand-calculated canonical book and all three 
     assert.equal(book.anchorById[anchorId].kind, "year-divider");
     assert.equal(book.anchorById[anchorId].year, year);
   }
+});
+
+test("tail alignment blank is omitted when the next canonical slot is already even and two single layouts share one spread anchor", () => {
+  const localArtworks = [artwork("x", 2020), artwork("y", 2020)];
+  const localYears: YearSection[] = [
+    {
+      year: 2020,
+      layouts: [
+        { id: "x", layout: "single", items: [{ artworkId: "x" }] },
+        { id: "y", layout: "full", items: [{ artworkId: "y" }] },
+      ],
+    },
+  ];
+
+  const book = compileCanonicalBook({ artworks: localArtworks, years: localYears });
+  const compilerBlanks = book.pages.filter((page) => page.kind === "compiler-blank");
+  assert.deepEqual(compilerBlanks, []);
+
+  const finalBlank = book.pages.find((page) => page.kind === "final-soft-blank");
+  assert.equal(finalBlank?.canonicalPageNumber, 8);
+  assert.equal(finalBlank?.side, "left");
+
+  const contentAnchor = book.anchors.find(
+    (anchor) => anchor.kind === "content" && anchor.artworkIds.includes("x"),
+  );
+  assert.deepEqual(contentAnchor?.layoutIds, ["x", "y"]);
+  assert.deepEqual(contentAnchor?.artworkIds, ["x", "y"]);
+  assert.equal(book.artworkToAnchorId.x, book.artworkToAnchorId.y);
+});
+
+test("year sections must be unique and strictly increasing", () => {
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("a", 2021), artwork("b", 2020)],
+        years: [
+          { year: 2021, layouts: [{ id: "a", layout: "single", items: [{ artworkId: "a" }] }] },
+          { year: 2020, layouts: [{ id: "b", layout: "single", items: [{ artworkId: "b" }] }] },
+        ],
+      }),
+    /strictly increasing/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("a", 2020), artwork("b", 2020)],
+        years: [
+          { year: 2020, layouts: [{ id: "a", layout: "single", items: [{ artworkId: "a" }] }] },
+          { year: 2020, layouts: [{ id: "b", layout: "single", items: [{ artworkId: "b" }] }] },
+        ],
+      }),
+    /strictly increasing/i,
+  );
+});
+
+test("layouts reject missing, hidden, cross-year, and repeated artwork references", () => {
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [],
+        years: [{ year: 2020, layouts: [{ id: "missing", layout: "single", items: [{ artworkId: "missing" }] }] }],
+      }),
+    /missing artwork/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [{ ...artwork("hidden", 2020), hidden: true }],
+        years: [{ year: 2020, layouts: [{ id: "hidden", layout: "single", items: [{ artworkId: "hidden" }] }] }],
+      }),
+    /hidden artwork/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("wrong-year", 2019)],
+        years: [{ year: 2020, layouts: [{ id: "wrong-year", layout: "single", items: [{ artworkId: "wrong-year" }] }] }],
+      }),
+    /cross-year/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("repeat", 2020)],
+        years: [
+          {
+            year: 2020,
+            layouts: [
+              { id: "one", layout: "single", items: [{ artworkId: "repeat" }] },
+              { id: "two", layout: "full", items: [{ artworkId: "repeat" }] },
+            ],
+          },
+        ],
+      }),
+    /repeated artwork/i,
+  );
+});
+
+test("layout artwork counts follow the seven frozen layout contracts", () => {
+  const cases: Array<{ layout: BookLayoutEntry["layout"]; count: number }> = [
+    { layout: "single", count: 0 },
+    { layout: "full", count: 2 },
+    { layout: "spread-full", count: 0 },
+    { layout: "spread-margin", count: 2 },
+    { layout: "feature-pair", count: 1 },
+    { layout: "collage", count: 1 },
+    { layout: "collage", count: 6 },
+    { layout: "blank", count: 2 },
+  ];
+
+  for (const { layout, count } of cases) {
+    const localArtworks = Array.from({ length: count }, (_, index) => artwork(`a${index}`, 2020));
+    const items = localArtworks.map((item) => ({ artworkId: item.id }));
+    assert.throws(
+      () =>
+        compileCanonicalBook({
+          artworks: localArtworks,
+          years: [{ year: 2020, layouts: [{ id: `bad-${layout}`, layout, items }] }],
+        }),
+      /artwork count/i,
+      `${layout} with ${count} artwork(s) should be rejected`,
+    );
+  }
+});
+
+test("feature-pair, collage, and non-empty blank require explicit normalized placements", () => {
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("a", 2020), artwork("b", 2020)],
+        years: [
+          {
+            year: 2020,
+            layouts: [
+              {
+                id: "feature",
+                layout: "feature-pair",
+                items: [{ artworkId: "a" }, { artworkId: "b" }],
+              },
+            ],
+          },
+        ],
+      }),
+    /placement/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("a", 2020), artwork("b", 2020)],
+        years: [
+          {
+            year: 2020,
+            layouts: [
+              {
+                id: "collage",
+                layout: "collage",
+                items: [
+                  { artworkId: "a", placement: { x: 0, y: 0, width: 0.5, height: 0.5, fit: "contain" } },
+                  { artworkId: "b" },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    /placement/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("tiny", 2020)],
+        years: [{ year: 2020, layouts: [{ id: "blank", layout: "blank", items: [{ artworkId: "tiny" }] }] }],
+      }),
+    /placement/i,
+  );
+});
+
+test("placements reject out-of-bounds geometry, oversized blank art, and rotations beyond the frozen range", () => {
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("a", 2020), artwork("b", 2020)],
+        years: [
+          {
+            year: 2020,
+            layouts: [
+              {
+                id: "feature",
+                layout: "feature-pair",
+                items: [
+                  { artworkId: "a", placement: { x: 0.8, y: 0, width: 0.4, height: 0.5, fit: "contain" } },
+                  { artworkId: "b", placement: { x: 0, y: 0.5, width: 0.3, height: 0.3, fit: "contain" } },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    /placement bounds/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("tiny", 2020)],
+        years: [
+          {
+            year: 2020,
+            layouts: [
+              {
+                id: "blank",
+                layout: "blank",
+                items: [
+                  { artworkId: "tiny", placement: { x: 0.1, y: 0.1, width: 0.29, height: 0.2, fit: "contain" } },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    /blank placement/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [artwork("a", 2020), artwork("b", 2020)],
+        years: [
+          {
+            year: 2020,
+            layouts: [
+              {
+                id: "collage",
+                layout: "collage",
+                items: [
+                  { artworkId: "a", placement: { x: 0, y: 0, width: 0.5, height: 0.5, rotationDeg: 2.1, fit: "contain" } },
+                  { artworkId: "b", placement: { x: 0.5, y: 0.5, width: 0.5, height: 0.5, fit: "contain" } },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    /rotation/i,
+  );
+});
+
+test("artwork crop and date precision reject invalid normalized or calendar values", () => {
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [
+          {
+            ...artwork("bad-crop", 2020),
+            crop: { x: 0.8, y: 0, width: 0.3, height: 1 },
+          },
+        ],
+        years: [{ year: 2020, layouts: [{ id: "bad-crop", layout: "single", items: [{ artworkId: "bad-crop" }] }] }],
+      }),
+    /crop/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [{ ...artwork("bad-month", 2020), date: { year: 2020, month: 13 } }],
+        years: [{ year: 2020, layouts: [{ id: "bad-month", layout: "single", items: [{ artworkId: "bad-month" }] }] }],
+      }),
+    /date/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [{ ...artwork("day-without-month", 2020), date: { year: 2020, day: 3 } }],
+        years: [
+          { year: 2020, layouts: [{ id: "day-without-month", layout: "single", items: [{ artworkId: "day-without-month" }] }] },
+        ],
+      }),
+    /date/i,
+  );
+
+  assert.throws(
+    () =>
+      compileCanonicalBook({
+        artworks: [{ ...artwork("bad-day", 2021), date: { year: 2021, month: 2, day: 29 } }],
+        years: [{ year: 2021, layouts: [{ id: "bad-day", layout: "single", items: [{ artworkId: "bad-day" }] }] }],
+      }),
+    /date/i,
+  );
 });
