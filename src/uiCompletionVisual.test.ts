@@ -20,11 +20,12 @@ test("Task 9 owns one frozen visual token set for the complete UI", () => {
   }
 });
 
-test("final physical-tab skin remains paper-like and follows frozen geometry", () => {
-  assert.match(css, /\.physical-tab__visual\s*\{[^}]*width:\s*54px[^}]*height:\s*30px/s);
+test("final physical-tab skin remains paper-like without owning physical geometry", () => {
   assert.match(css, /\.physical-tab__visual\s*\{[^}]*background:\s*var\(--nene-tab\)/s);
   assert.match(css, /\.physical-tab__visual\s*\{[^}]*border:\s*0/s);
   assert.match(css, /\.physical-tab__visual\s*\{[^}]*border-radius:\s*1px/s);
+  assert.doesNotMatch(css, /\.physical-tab__visual\s*\{[^}]*width:\s*54px/s);
+  assert.doesNotMatch(css, /\.physical-tab__visual\s*\{[^}]*display:\s*grid/s);
   assert.match(css, /\.physical-tab\[data-active="true"\] \.physical-tab__visual/);
   assert.doesNotMatch(css, /physical-tabs-portal/);
 });
