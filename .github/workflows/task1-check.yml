@@ -21,8 +21,3 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pr9-tab-geometry-dist
-          path: dist
-          if-no-files-found: error
