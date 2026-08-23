@@ -1,0 +1,52 @@
+/* Task 7–9 final UI layer. Task 9 will expand this file and remove obsolete
+   visual overrides rather than stacking more ad-hoc files. */
+
+.speaker-control {
+  position: fixed;
+  top: max(22px, calc(env(safe-area-inset-top) + 16px));
+  right: max(22px, calc(env(safe-area-inset-right) + 16px));
+  z-index: 100;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: rgba(40, 36, 31, .68);
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.speaker-control:hover {
+  color: rgba(40, 36, 31, .9);
+  background: rgba(247, 244, 236, .42);
+}
+
+.speaker-control:focus-visible {
+  outline: 1px solid rgba(40, 36, 31, .54);
+  outline-offset: 2px;
+}
+
+.speaker-control__icon {
+  width: 22px;
+  height: 22px;
+  overflow: visible;
+}
+
+.speaker-control__stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speaker-control {
+    transition-duration: 1ms !important;
+  }
+}
