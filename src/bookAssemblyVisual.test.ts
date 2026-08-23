@@ -19,8 +19,9 @@ test("whole-book reset proxy carries physical tabs only while the real book is h
   assert.match(proxySource, /TAB_FIXED_PROTRUSION/);
   assert.match(proxySource, /tabSlotCenterY/);
   assert.match(proxySource, /tabVisualWidth/);
-  assert.match(proxySource, /closed-shell__tabs--back/);
-  assert.match(proxySource, /closed-shell__tabs--front/);
+  assert.match(proxySource, /closed-shell__tabs--\$\{face\}/);
+  assert.match(proxySource, /createShellTabFace\(shell, "back"\)/);
+  assert.match(proxySource, /createShellTabFace\(shell, "front"\)/);
   assert.match(proxySource, /MutationObserver/);
   assert.match(proxySource, /\.closed-shell/);
   assert.match(proxySource, /physical-tab__visual/);
