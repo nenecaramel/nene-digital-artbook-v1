@@ -35,15 +35,14 @@ test("#9 the final physical soft leaf is blank on both recto and verso", () => {
   assert.equal(verso.surface, "paper");
   assert.equal(verso.side, "left");
 
-  const recto = book.pages.find(
-    (page) => page.canonicalPageNumber === verso.canonicalPageNumber! - 1,
-  );
-  assert.ok(recto);
+  const recto = book.pages.find((page) => page.id === "final-soft-recto");
+  assert.ok(recto?.canonicalPageNumber);
+  assert.equal(recto.canonicalPageNumber, verso.canonicalPageNumber - 1);
   assert.equal(recto.side, "right");
   assert.equal(recto.density, "soft");
   assert.equal(recto.surface, "paper");
-  assert.equal(recto.kind, "compiler-blank");
-  assert.deepEqual(recto.ref, { type: "compiler-blank", reason: "tail-align" });
+  assert.equal(recto.kind, "final-soft-recto");
+  assert.deepEqual(recto.ref, { type: "structural" });
 });
 
 test("#10 back-cover inner fore-edge has kraft overscan so END turn cannot flash white", () => {
