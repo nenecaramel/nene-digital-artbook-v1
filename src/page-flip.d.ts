@@ -8,6 +8,11 @@ declare module "page-flip" {
     y: number;
   };
 
+  type PageFlipSettings = {
+    flippingTime: number;
+    [key: string]: unknown;
+  };
+
   export class PageFlip {
     constructor(host: HTMLElement, settings: Record<string, unknown>);
     loadFromHTML(items: NodeListOf<HTMLElement> | HTMLElement[]): void;
@@ -16,6 +21,7 @@ declare module "page-flip" {
     turnToPage(pageIndex: number): void;
     getCurrentPageIndex(): number;
     getPageCount(): number;
+    getSettings(): PageFlipSettings;
     startUserTouch(point: PageFlipPoint): void;
     userMove(point: PageFlipPoint, isTouch: boolean): void;
     userStop(point: PageFlipPoint, isSwipe?: boolean): void;
