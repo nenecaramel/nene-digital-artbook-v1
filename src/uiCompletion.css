@@ -45,6 +45,129 @@
   stroke-linejoin: round;
 }
 
+/* The image remains passive; the artwork placement is the one semantic/detail
+   target. A single pointer action has no handler, preserving page-turn rules. */
+.artwork-placement {
+  pointer-events: auto;
+  cursor: zoom-in;
+  outline: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.artwork-placement:focus-visible {
+  box-shadow: 0 0 0 2px rgba(40, 36, 31, .42);
+}
+
+.artwork-detail {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  padding:
+    max(28px, calc(env(safe-area-inset-top) + 20px))
+    max(28px, calc(env(safe-area-inset-right) + 20px))
+    max(28px, calc(env(safe-area-inset-bottom) + 20px))
+    max(28px, calc(env(safe-area-inset-left) + 20px));
+  place-items: center;
+  color: #28241f;
+  background: rgba(236, 233, 227, .94);
+}
+
+.artwork-detail__panel {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(1120px, 100%);
+  height: min(840px, 100%);
+  min-height: 0;
+}
+
+.artwork-detail__image-wrap {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+}
+
+.artwork-detail__image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.artwork-detail__meta {
+  display: flex;
+  min-height: 38px;
+  padding-top: 14px;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: rgba(40, 36, 31, .62);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: .03em;
+}
+
+.artwork-detail__meta span + span::before {
+  margin-right: 14px;
+  content: "·";
+  color: rgba(40, 36, 31, .35);
+}
+
+.artwork-detail__close {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 2;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: rgba(40, 36, 31, .66);
+  background: transparent;
+  cursor: pointer;
+  font-size: 27px;
+  font-weight: 300;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.artwork-detail__close:hover {
+  color: #28241f;
+  background: rgba(247, 244, 236, .48);
+}
+
+.artwork-detail__close:focus-visible {
+  outline: 1px solid rgba(40, 36, 31, .54);
+  outline-offset: 2px;
+}
+
+body[data-artwork-detail-open="true"] .book-stage {
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .artwork-detail {
+    padding:
+      max(20px, calc(env(safe-area-inset-top) + 14px))
+      max(18px, calc(env(safe-area-inset-right) + 14px))
+      max(20px, calc(env(safe-area-inset-bottom) + 14px))
+      max(18px, calc(env(safe-area-inset-left) + 14px));
+  }
+
+  .artwork-detail__panel {
+    height: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .speaker-control {
     transition-duration: 1ms !important;
