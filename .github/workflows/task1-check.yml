@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/task1-physical-book
+      - spike/physical-tab-same-frame
   pull_request:
     branches:
       - main
