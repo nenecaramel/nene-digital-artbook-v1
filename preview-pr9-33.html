@@ -12,9 +12,11 @@
       return await new Response(stream).text();
     }
 
+    const BASE = "https://cdn.jsdelivr.net/gh/nenecaramel/nene-digital-artbook-v1@f8b0475833470118bdb2fa51d1377d3a1d16e96c/preview-assets/";
+
     window.addEventListener("DOMContentLoaded", async () => {
       try {
-        const css64 = (await (await fetch("./preview-assets/css.txt")).text()).trim();
+        const css64 = (await (await fetch(`${BASE}css.txt`)).text()).trim();
         const css = await gunzip64(css64);
         const style = document.createElement("style");
         style.textContent = css;
@@ -25,7 +27,7 @@
           "js5a.txt", "js5b.txt", "js5c.txt", "js6.txt"
         ];
         const parts = await Promise.all(
-          names.map(async (name) => (await (await fetch(`./preview-assets/${name}`)).text()).trim())
+          names.map(async (name) => (await (await fetch(`${BASE}${name}`)).text()).trim())
         );
         const js = await gunzip64(parts.join(""));
         const moduleUrl = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
