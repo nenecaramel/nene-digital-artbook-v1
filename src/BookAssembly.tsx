@@ -19,8 +19,9 @@ import { compileCanonicalBook } from "./book/bookCompiler";
 import type { CompiledBook, LogicalAnchor } from "./book/bookModel";
 import {
   activeYearForAnchor,
-  planYearJump,
-  type YearJumpDirection,
+  planAnchorJump,
+  targetAnchorForTab,
+  type AnchorJumpDirection,
 } from "./book/bookNavigation";
 import { buildCanonicalPageDescriptors } from "./book/bookPageRenderer";
 import { isBookLocked, reduceBookState } from "./book/bookStateMachine";
@@ -38,7 +39,7 @@ const FRONT_PAUSE_MS = 80;
 const ROTATE_MS = 900;
 const RECENTER_MS = 420;
 const POINTER_DRAG_THRESHOLD = 5;
-const FAR_HINT_MS = 280;
+const DEFAULT_TURN_MS = 800;
 
 type PointerSide = "previous" | "next";
 type PointerGesture = {
@@ -50,16 +51,11 @@ type PointerGesture = {
   moved: boolean;
 };
 
-type NearJumpSequence = {
-  direction: YearJumpDirection;
+type AnchorJumpSequence = {
+  direction: AnchorJumpDirection;
   remaining: number;
   targetAnchorId: string;
   targetEnginePageIndex: number;
-};
-
-type JumpHint = {
-  direction: YearJumpDirection;
-  serial: number;
 };
 
 const EMPTY_POINTER_GESTURE: PointerGesture = {
@@ -95,11 +91,10 @@ export function BookAssembly() {
   const stateRef = useRef<BookState>("closed-front-centered");
   const engineBusyRef = useRef(false);
   const navigationSequenceRef = useRef(false);
-  const pendingTargetYearRef = useRef<number | null>(null);
-  const nearJumpRef = useRef<NearJumpSequence | null>(null);
+  const pendingTargetAnchorIdRef = useRef<string | null>(null);
+  const anchorJumpRef = useRef<AnchorJumpSequence | null>(null);
   const pointerGestureRef = useRef<PointerGesture>({ ...EMPTY_POINTER_GESTURE });
   const tabActivateRef = useRef<(tab: PhysicalTab) => void>(() => undefined);
-  const jumpHintSerialRef = useRef(0);
 
   const [state, setState] = useState<BookState>("closed-front-centered");
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
@@ -107,7 +102,6 @@ export function BookAssembly() {
   const [shellVisible, setShellVisible] = useState(false);
   const [shellRotation, setShellRotation] = useState(0);
   const [shellRecentering, setShellRecentering] = useState(false);
-  const [jumpHint, setJumpHint] = useState<JumpHint | null>(null);
   const [hintVisible, setHintVisible] = useState(true);
 
   const clearTimers = useCallback(() => {
@@ -137,15 +131,16 @@ export function BookAssembly() {
   }, []);
 
   const finishNavigationSequence = useCallback(() => {
+    adapterRef.current?.setFlippingTime(DEFAULT_TURN_MS);
     navigationSequenceRef.current = false;
-    pendingTargetYearRef.current = null;
-    nearJumpRef.current = null;
-    setJumpHint(null);
+    pendingTargetAnchorIdRef.current = null;
+    anchorJumpRef.current = null;
   }, []);
 
-  const beginYearJump = useCallback((targetYear: number, sourcePageIndex?: number) => {
+  const beginAnchorJump = useCallback((targetAnchorId: string, sourcePageIndex?: number) => {
     const adapter = adapterRef.current;
-    if (!adapter) {
+    const targetAnchor = ASSEMBLY_BOOK.anchorById[targetAnchorId];
+    if (!adapter || !targetAnchor) {
       finishNavigationSequence();
       return;
     }
@@ -154,9 +149,7 @@ export function BookAssembly() {
       ASSEMBLY_BOOK,
       sourcePageIndex ?? adapter.getCurrentPageIndex(),
     );
-    const targetAnchorId = ASSEMBLY_BOOK.yearToAnchorId[String(targetYear)];
-    const targetAnchor = targetAnchorId ? ASSEMBLY_BOOK.anchorById[targetAnchorId] : undefined;
-    if (!currentAnchor || !targetAnchor) {
+    if (!currentAnchor) {
       finishNavigationSequence();
       return;
     }
@@ -165,63 +158,53 @@ export function BookAssembly() {
       return;
     }
 
-    const plan = planYearJump(currentAnchor, targetAnchor, ASSEMBLY_BOOK.anchors);
-    if (plan.mode === "near") {
-      nearJumpRef.current = {
-        direction: plan.direction,
-        remaining: plan.normalTurns,
-        targetAnchorId: plan.targetAnchorId,
-        targetEnginePageIndex: plan.targetEnginePageIndex,
-      };
-      if (plan.direction === "next") adapter.next();
-      else adapter.previous();
-      return;
-    }
+    const plan = planAnchorJump(currentAnchor, targetAnchor, ASSEMBLY_BOOK.anchors);
+    adapter.setFlippingTime(plan.turnMs);
+    anchorJumpRef.current = {
+      direction: plan.direction,
+      remaining: plan.turns,
+      targetAnchorId: plan.targetAnchorId,
+      targetEnginePageIndex: plan.targetEnginePageIndex,
+    };
 
-    const firstSerial = ++jumpHintSerialRef.current;
-    setJumpHint({ direction: plan.direction, serial: firstSerial });
-    schedule(() => {
-      const secondSerial = ++jumpHintSerialRef.current;
-      setJumpHint({ direction: plan.direction, serial: secondSerial });
-    }, FAR_HINT_MS);
-    schedule(() => {
-      adapter.turnToPage(plan.targetEnginePageIndex);
-      setCurrentPageIndex(plan.targetEnginePageIndex);
-      finishNavigationSequence();
-    }, FAR_HINT_MS * 2);
-  }, [finishNavigationSequence, schedule]);
+    if (plan.direction === "next") adapter.next();
+    else adapter.previous();
+  }, [finishNavigationSequence]);
 
-  const advanceNearJump = useCallback((settledPageIndex: number) => {
-    const sequence = nearJumpRef.current;
+  const advanceAnchorJump = useCallback((settledPageIndex: number) => {
+    const sequence = anchorJumpRef.current;
     const adapter = adapterRef.current;
     if (!sequence || !adapter) return;
 
-    sequence.remaining -= 1;
-    if (sequence.remaining > 0) {
-      schedule(() => {
-        if (sequence.direction === "next") adapter.next();
-        else adapter.previous();
-      }, 0);
+    if (settledPageIndex === sequence.targetEnginePageIndex) {
+      finishNavigationSequence();
       return;
     }
 
-    nearJumpRef.current = null;
-    if (settledPageIndex !== sequence.targetEnginePageIndex) {
-      adapter.turnToPage(sequence.targetEnginePageIndex);
-      setCurrentPageIndex(sequence.targetEnginePageIndex);
+    sequence.remaining -= 1;
+    if (sequence.remaining <= 0) {
+      // Never hide a navigation mismatch with a teleport. If PageFlip ever
+      // stops on an unexpected spread, release the lock and leave the real
+      // physical state visible so the failure can be diagnosed.
+      finishNavigationSequence();
+      return;
     }
-    finishNavigationSequence();
+
+    schedule(() => {
+      if (sequence.direction === "next") adapter.next();
+      else adapter.previous();
+    }, 0);
   }, [finishNavigationSequence, schedule]);
 
-  const startFrontOpening = useCallback((targetYear: number | null) => {
+  const startFrontOpening = useCallback((targetAnchorId: string | null) => {
     clearTimers();
-    if (targetYear !== null) {
+    if (targetAnchorId !== null) {
       navigationSequenceRef.current = true;
-      pendingTargetYearRef.current = targetYear;
+      pendingTargetAnchorIdRef.current = targetAnchorId;
       setHintVisible(false);
     }
     if (!transition({ type: "OPEN_REQUEST" })) {
-      if (targetYear !== null) finishNavigationSequence();
+      if (targetAnchorId !== null) finishNavigationSequence();
       return;
     }
     schedule(() => {
@@ -253,17 +236,19 @@ export function BookAssembly() {
   }, [clearTimers, navigationLocked, transition]);
 
   const handlePhysicalTab = useCallback((tab: PhysicalTab) => {
-    if (tab.kind !== "year" || tab.year === null || navigationLocked()) return;
+    if (navigationLocked()) return;
+
+    const targetAnchor = targetAnchorForTab(ASSEMBLY_BOOK, tab);
 
     if (stateRef.current === "closed-front-centered") {
-      startFrontOpening(tab.year);
+      startFrontOpening(targetAnchor.id);
       return;
     }
 
     if (stateRef.current === "closed-back-left") {
       clearTimers();
       navigationSequenceRef.current = true;
-      pendingTargetYearRef.current = tab.year;
+      pendingTargetAnchorIdRef.current = targetAnchor.id;
       if (!transition({ type: "OPEN_REQUEST" })) {
         finishNavigationSequence();
         return;
@@ -274,10 +259,10 @@ export function BookAssembly() {
 
     if (stateRef.current === "open-spread") {
       navigationSequenceRef.current = true;
-      pendingTargetYearRef.current = tab.year;
-      beginYearJump(tab.year);
+      pendingTargetAnchorIdRef.current = targetAnchor.id;
+      beginAnchorJump(targetAnchor.id);
     }
-  }, [beginYearJump, clearTimers, finishNavigationSequence, navigationLocked, startFrontOpening, transition]);
+  }, [beginAnchorJump, clearTimers, finishNavigationSequence, navigationLocked, startFrontOpening, transition]);
 
   tabActivateRef.current = handlePhysicalTab;
 
@@ -336,8 +321,10 @@ export function BookAssembly() {
 
       if (stateRef.current === "opening-front" && pageIndex > 0) {
         if (transition({ type: "FRONT_OPENED" })) {
-          const targetYear = pendingTargetYearRef.current;
-          if (targetYear !== null) schedule(() => beginYearJump(targetYear, pageIndex), 0);
+          const targetAnchorId = pendingTargetAnchorIdRef.current;
+          if (targetAnchorId !== null) {
+            schedule(() => beginAnchorJump(targetAnchorId, pageIndex), 0);
+          }
         }
       } else if (stateRef.current === "closing-front" && pageIndex === 0) {
         if (transition({ type: "FRONT_CLOSED" })) {
@@ -348,8 +335,8 @@ export function BookAssembly() {
         pageIndex === ASSEMBLY_PAGE_DESCRIPTORS.length - 1
       ) {
         transition({ type: "BACK_SLOT_REACHED" });
-      } else if (stateRef.current === "open-spread" && nearJumpRef.current) {
-        advanceNearJump(pageIndex);
+      } else if (stateRef.current === "open-spread" && anchorJumpRef.current) {
+        advanceAnchorJump(pageIndex);
       }
     });
 
@@ -361,11 +348,11 @@ export function BookAssembly() {
       adapterRef.current = null;
       engineBusyRef.current = false;
       navigationSequenceRef.current = false;
-      pendingTargetYearRef.current = null;
-      nearJumpRef.current = null;
+      pendingTargetAnchorIdRef.current = null;
+      anchorJumpRef.current = null;
       resetPointerGesture();
     };
-  }, [advanceNearJump, beginYearJump, clearTimers, resetPointerGesture, schedule, transition]);
+  }, [advanceAnchorJump, beginAnchorJump, clearTimers, resetPointerGesture, schedule, transition]);
 
   const currentAnchor = currentAnchorForEnginePageIndex(ASSEMBLY_BOOK, currentPageIndex);
   const activeYear = activeYearForAnchor(currentAnchor, state);
@@ -620,14 +607,6 @@ export function BookAssembly() {
                   handleTerminalBody();
                 }
               }}
-            />
-          )}
-
-          {jumpHint && (
-            <div
-              key={jumpHint.serial}
-              className={`year-jump-hint year-jump-hint--${jumpHint.direction}`}
-              aria-hidden="true"
             />
           )}
 
