@@ -56,6 +56,24 @@ test("physical tab faces stay permanently owned by their recto and verso pages",
   });
   assert.equal(rectoOwner.dataset.tabParkedSide, "right");
   assert.equal(versoOwner.dataset.tabParkedSide, undefined);
+  assert.equal(recto.style.getPropertyValue("--tab-protrusion"), "22px");
+  assert.equal(verso.style.getPropertyValue("--tab-protrusion"), "22px");
+
+  const widthByTab = tabs.map((tab) => {
+    const tabRecto = frame.querySelector<HTMLElement>(
+      `[data-tab-id='${tab.id}'][data-tab-face='recto']`,
+    )!;
+    const tabVerso = frame.querySelector<HTMLElement>(
+      `[data-tab-id='${tab.id}'][data-tab-face='verso']`,
+    )!;
+    const rectoWidth = Number.parseFloat(tabRecto.style.getPropertyValue("--tab-visual-width"));
+    const versoWidth = Number.parseFloat(tabVerso.style.getPropertyValue("--tab-visual-width"));
+    assert.equal(rectoWidth, versoWidth);
+    assert.ok(rectoWidth >= 79 && rectoWidth <= 83);
+    return rectoWidth;
+  });
+  assert.ok(new Set(widthByTab).size > 1);
+  assert.ok(Math.max(...widthByTab) - Math.min(...widthByTab) <= 4);
 
   view.sync({
     state: "open-spread",
@@ -65,6 +83,8 @@ test("physical tab faces stay permanently owned by their recto and verso pages",
   });
   assert.equal(rectoOwner.dataset.tabParkedSide, undefined);
   assert.equal(versoOwner.dataset.tabParkedSide, "left");
+  assert.equal(recto.style.getPropertyValue("--tab-protrusion"), "22px");
+  assert.equal(verso.style.getPropertyValue("--tab-protrusion"), "22px");
 
   view.sync({
     state: "closed-back-left",
