@@ -48,7 +48,6 @@ const PAGE_FLIP_OPTIONS = {
   disableFlipByClick: true,
 };
 
-const TAB_VISUAL_WIDTH = 54;
 const TAB_VISUAL_HEIGHT = 30;
 
 type PhysicalLeafPage = {
@@ -92,7 +91,8 @@ function applyPhysicalLeafFrameClip(
 
   const centerY = cssNumber(tab, "--tab-center-y");
   const protrusion = cssNumber(tab, "--tab-protrusion");
-  if (centerY === null || protrusion === null) return;
+  const visualWidth = cssNumber(tab, "--tab-visual-width");
+  if (centerY === null || protrusion === null || visualWidth === null) return;
 
   const clip = buildPhysicalLeafFrameClip(
     element.style.clipPath,
@@ -101,7 +101,7 @@ function applyPhysicalLeafFrameClip(
       side: tab.dataset.side === "left" ? "left" : "right",
       centerY,
       protrusion,
-      visualWidth: TAB_VISUAL_WIDTH,
+      visualWidth,
       visualHeight: TAB_VISUAL_HEIGHT,
     },
     tab.style.visibility !== "hidden",
