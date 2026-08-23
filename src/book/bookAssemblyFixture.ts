@@ -1,10 +1,21 @@
 import type { Artwork, CompileCanonicalBookInput } from "./bookModel";
 
+function fixturePlaceholderSrc(id: string, width: number, height: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    <rect width="100%" height="100%" fill="#d8d2c7"/>
+    <path d="M0 ${height * 0.72} L${width * 0.34} ${height * 0.38} L${width * 0.58} ${height * 0.61} L${width} ${height * 0.22} V${height} H0Z" fill="#b8afa2"/>
+    <circle cx="${width * 0.72}" cy="${height * 0.32}" r="${Math.min(width, height) * 0.12}" fill="#f1ede5"/>
+    <text x="${width * 0.06}" y="${height * 0.1}" font-family="Inter,Arial,sans-serif" font-size="${Math.max(24, Math.min(width, height) * 0.035)}" fill="#28241f">FIXTURE · ${id}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 function fixtureArtwork(id: string, year: number, width = 1600, height = 1200): Artwork {
+  const placeholder = fixturePlaceholderSrc(id, width, height);
   return {
     id,
-    pageSrc: `/fixtures/${id}-page.webp`,
-    detailSrc: `/fixtures/${id}-detail.webp`,
+    pageSrc: placeholder,
+    detailSrc: placeholder,
     width,
     height,
     date: { year },
