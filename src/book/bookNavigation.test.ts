@@ -5,8 +5,10 @@ import { compileCanonicalBook } from "./bookCompiler";
 import {
   activeYearForAnchor,
   indexRows,
-  planYearJump,
+  planAnchorJump,
+  targetAnchorForTab,
 } from "./bookNavigation";
+import { derivePhysicalTabs } from "./bookTabs";
 import type { LogicalAnchor } from "./bookModel";
 
 function anchor(id: string, enginePageIndex: number, year: number | null): LogicalAnchor {
@@ -23,7 +25,7 @@ function anchor(id: string, enginePageIndex: number, year: number | null): Logic
   };
 }
 
-test("year jump planning uses real turns for 1-2 spreads and two 280ms hints for farther jumps", () => {
+test("anchor jump planning uses real 800ms turns for 1-2 spreads and real 280ms turns for farther jumps", () => {
   const anchors = [
     anchor("a0", 1, 2020),
     anchor("a1", 3, 2020),
@@ -32,38 +34,49 @@ test("year jump planning uses real turns for 1-2 spreads and two 280ms hints for
     anchor("a4", 9, 2022),
   ];
 
-  assert.deepEqual(planYearJump(anchors[0], anchors[1], anchors), {
+  assert.deepEqual(planAnchorJump(anchors[0], anchors[1], anchors), {
     mode: "near",
     direction: "next",
     distance: 1,
-    normalTurns: 1,
-    hintTurns: 0,
+    turns: 1,
     turnMs: 800,
     targetAnchorId: "a1",
     targetEnginePageIndex: 3,
   });
 
-  assert.deepEqual(planYearJump(anchors[3], anchors[1], anchors), {
+  assert.deepEqual(planAnchorJump(anchors[3], anchors[1], anchors), {
     mode: "near",
     direction: "previous",
     distance: 2,
-    normalTurns: 2,
-    hintTurns: 0,
+    turns: 2,
     turnMs: 800,
     targetAnchorId: "a1",
     targetEnginePageIndex: 3,
   });
 
-  assert.deepEqual(planYearJump(anchors[0], anchors[4], anchors), {
+  assert.deepEqual(planAnchorJump(anchors[0], anchors[4], anchors), {
     mode: "far",
     direction: "next",
     distance: 4,
-    normalTurns: 0,
-    hintTurns: 2,
-    hintMs: 280,
+    turns: 4,
+    turnMs: 280,
     targetAnchorId: "a4",
     targetEnginePageIndex: 9,
   });
+});
+
+test("INDEX, year, and END tabs resolve through canonical anchors", () => {
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const tabs = derivePhysicalTabs(book);
+
+  const indexTab = tabs.find((tab) => tab.kind === "index")!;
+  const yearTab = tabs.find((tab) => tab.kind === "year" && tab.year === 2021)!;
+  const endTab = tabs.find((tab) => tab.kind === "final")!;
+
+  assert.equal(targetAnchorForTab(book, indexTab).kind, "index");
+  assert.equal(targetAnchorForTab(book, yearTab).kind, "year-divider");
+  assert.equal(targetAnchorForTab(book, yearTab).year, 2021);
+  assert.equal(targetAnchorForTab(book, endTab).kind, "end");
 });
 
 test("active year exists only for settled open divider/content anchors", () => {
