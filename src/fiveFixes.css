@@ -23,14 +23,18 @@
 .book-frame--opening-front::after,
 .book-frame--closing-front::after,
 .book-frame--open-spread::before,
-.book-frame--open-spread::after,
-.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+.book-frame--open-spread::after {
   width: var(--nene-hard-cover-width);
 }
 
-.book-frame--open-spread::before,
-.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+.book-frame--open-spread::before {
   left: -28px;
+}
+
+/* The back cover now reopens in its own state. Keep the real page stack visible
+   while the hard cover turns; do not synthesize another kraft board. */
+.book-frame--opening-back .paper-stack {
+  opacity: 1;
 }
 
 /* #4 — every year divider uses one fixed right-page center, independent of
@@ -77,15 +81,9 @@
   left: 0;
 }
 
-/* #10 — at the END anchor there are no buried paper faces remaining on the
-   right. The old 2px kraft paint patched the wrong layer: the white hairline
-   is the exhausted PaperStack protruding beyond the exposed back board. Hide
-   that physical stack before and throughout the END turn, then keep it absent
-   once the inside back cover is exposed. */
-.book-frame--open-spread:has(.book-page--final-soft-recto.--simple) .paper-stack--right,
-.book-frame--open-spread:has(.book-page--final-soft-recto[style*="display: block"]) .paper-stack--right,
+/* #10 — the right PaperStack remains a real physical stack all the way to the
+   terminal hard cover. Override the older Task-9 hide rule; the widened 748px
+   back board is the layer that covers the exhausted paper edge. */
 .book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
-  opacity: 0 !important;
-  width: 0 !important;
-  box-shadow: none !important;
+  opacity: 1;
 }

@@ -326,6 +326,16 @@ export function BookAssembly() {
             schedule(() => beginAnchorJump(targetAnchorId, pageIndex), 0);
           }
         }
+      } else if (
+        stateRef.current === "opening-back" &&
+        pageIndex < ASSEMBLY_PAGE_DESCRIPTORS.length - 1
+      ) {
+        if (transition({ type: "BACK_OPENED" })) {
+          const targetAnchorId = pendingTargetAnchorIdRef.current;
+          if (targetAnchorId !== null) {
+            schedule(() => beginAnchorJump(targetAnchorId, pageIndex), 0);
+          }
+        }
       } else if (stateRef.current === "closing-front" && pageIndex === 0) {
         if (transition({ type: "FRONT_CLOSED" })) {
           schedule(() => transition({ type: "FRONT_RECENTERED" }), FRONT_MOVE_MS);
@@ -356,7 +366,7 @@ export function BookAssembly() {
 
   const currentAnchor = currentAnchorForEnginePageIndex(ASSEMBLY_BOOK, currentPageIndex);
   const activeYear = activeYearForAnchor(currentAnchor, state);
-  const progress = state === "closed-back-left"
+  const progress = state === "closed-back-left" || state === "opening-back"
     ? 1
     : state === "closed-front-centered"
       ? 0
@@ -625,11 +635,20 @@ export function BookAssembly() {
                 style={{ transform: `rotateY(${shellRotation}deg)` }}
               >
                 <div className="closed-shell__face closed-shell__face--back">
-                  <span>NENE</span>
+                  <span className="page-cover-mark">NENE</span>
                 </div>
                 <div className="closed-shell__face closed-shell__face--front">
-                  <span>NENE</span>
-                  <small>{ASSEMBLY_BOOK.yearRange.start}—{ASSEMBLY_BOOK.yearRange.end}</small>
+                  <span className="page-cover-title">NENE</span>
+                  <span className="page-cover-years">
+                    {ASSEMBLY_BOOK.yearRange.start}—{ASSEMBLY_BOOK.yearRange.end}
+                  </span>
+                  <span
+                    className="page-cover-sticker-placeholder"
+                    data-placeholder="sticker"
+                    aria-hidden="true"
+                  >
+                    N
+                  </span>
                 </div>
               </div>
             </div>

@@ -31,6 +31,7 @@ export type BookState =
   | "closed-front-centered"
   | "moving-to-right-slot"
   | "opening-front"
+  | "opening-back"
   | "open-spread"
   | "closing-front"
   | "moving-front-to-center"

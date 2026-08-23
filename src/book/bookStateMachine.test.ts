@@ -13,6 +13,14 @@ test("Task 1 front opening follows center → right-slot → open-spread", () =>
   assert.equal(state, "open-spread");
 });
 
+test("closed back reopens through its own real hard-cover path", () => {
+  let state: BookState = "closed-back-left";
+  state = reduceBookState(state, { type: "OPEN_REQUEST" }).state;
+  assert.equal(state, "opening-back");
+  state = reduceBookState(state, { type: "BACK_OPENED" }).state;
+  assert.equal(state, "open-spread");
+});
+
 test("clicking the opened front cover closes it to the right slot before recentering", () => {
   let state: BookState = "open-spread";
   state = reduceBookState(state, { type: "FRONT_CLOSE_REQUEST" }).state;
@@ -42,6 +50,7 @@ test("book navigation is locked during every animated transition", () => {
   assert.equal(isBookLocked("open-spread"), false);
   assert.equal(isBookLocked("closed-back-left"), false);
   assert.equal(isBookLocked("opening-front"), true);
+  assert.equal(isBookLocked("opening-back"), true);
   assert.equal(isBookLocked("closing-front"), true);
   assert.equal(isBookLocked("moving-front-to-center"), true);
   assert.equal(isBookLocked("rotating-to-right"), true);

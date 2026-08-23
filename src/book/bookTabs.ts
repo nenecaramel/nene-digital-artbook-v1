@@ -4,6 +4,10 @@ export const TAB_SLOT_FIRST_CENTER_Y = 150;
 export const TAB_SLOT_STEP = 38;
 export const YEAR_TAB_FIRST_SLOT_INDEX = 0;
 export const INDEX_TAB_SLOT_INDEX = -1;
+export const TAB_FIXED_PROTRUSION = 61;
+export const TAB_VISUAL_WIDTH_BASE = 81;
+
+const TAB_VISUAL_WIDTH_OFFSETS = [0, 1, -1, 2, -2] as const;
 
 export type PhysicalTab = {
   id: string;
@@ -19,6 +23,13 @@ export type PhysicalTab = {
 
 export function tabSlotCenterY(slotIndex: number): number {
   return TAB_SLOT_FIRST_CENTER_Y + slotIndex * TAB_SLOT_STEP;
+}
+
+export function tabVisualWidth(slotIndex: number): number {
+  const variantIndex =
+    ((slotIndex % TAB_VISUAL_WIDTH_OFFSETS.length) + TAB_VISUAL_WIDTH_OFFSETS.length) %
+    TAB_VISUAL_WIDTH_OFFSETS.length;
+  return TAB_VISUAL_WIDTH_BASE + TAB_VISUAL_WIDTH_OFFSETS[variantIndex];
 }
 
 function canonicalPageMap(book: CompiledBook): Map<number, BookPage> {

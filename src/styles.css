@@ -281,27 +281,27 @@ button {
   left: -8px;
 }
 
+/* The whole-book reset shell is only a rendering proxy for the same physical
+   closed cover. Its outer fore-edge follows the current 28px overhang while
+   its right edge stays fixed on the proven x=720 spine axis. */
 .closed-shell-track {
   position: absolute;
   z-index: 30;
   top: 0;
-  left: -8px;
-  width: 728px;
+  left: calc(var(--nene-hard-cover-overhang, 28px) * -1);
+  width: var(--nene-hard-cover-width, 748px);
   height: 976px;
   transform-style: preserve-3d;
   transition: transform 420ms cubic-bezier(.22,.61,.36,1);
   will-change: transform;
 }
 
-/* The reset shell is a thin physical book, not two kraft rectangles occupying
-   the same plane. Its faces sit on opposite sides of a recessed white page
-   block, so the 90deg phase exposes paper rather than a kraft box. */
 .closed-shell {
   --closed-book-depth: 24px;
   --closed-book-half-depth: 12px;
   position: absolute;
   inset: 0;
-  width: 728px;
+  width: var(--nene-hard-cover-width, 748px);
   height: 976px;
   transform-origin: 100% 50%;
   transform-style: preserve-3d;
@@ -309,13 +309,12 @@ button {
   will-change: transform;
 }
 
-/* Fore-edge page block. It is inset 8px from the hard cover on the outer edge,
-   top and bottom, and spans the depth between the two cover boards. Thin kraft
-   lips at each depth edge represent the cover boards around the white paper. */
+/* The white page block starts exactly at the 720px paper fore-edge: the hard
+   board may grow outward, but the bound paper geometry never moves. */
 .closed-shell::before {
   position: absolute;
   top: 8px;
-  left: 8px;
+  left: var(--nene-hard-cover-overhang, 28px);
   width: var(--closed-book-depth);
   height: 960px;
   transform: translateZ(calc(var(--closed-book-half-depth) * -1)) rotateY(-90deg);
@@ -348,25 +347,13 @@ button {
 }
 
 .closed-shell__face--back {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 0 56px 56px;
+  display: block;
   transform: translateZ(var(--closed-book-half-depth));
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: .12em;
 }
 
 .closed-shell__face--front {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 120px;
+  display: block;
   transform: rotateY(180deg) translateZ(var(--closed-book-half-depth));
-  font-size: 52px;
-  font-weight: 600;
-  letter-spacing: .18em;
 }
 
 .book-status {

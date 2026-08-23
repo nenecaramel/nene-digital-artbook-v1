@@ -4,6 +4,7 @@ export type BookEvent =
   | { type: "OPEN_REQUEST" }
   | { type: "FRONT_SLOT_REACHED" }
   | { type: "FRONT_OPENED" }
+  | { type: "BACK_OPENED" }
   | { type: "FRONT_CLOSE_REQUEST" }
   | { type: "FRONT_CLOSED" }
   | { type: "FRONT_RECENTERED" }
@@ -26,6 +27,10 @@ export function reduceBookState(state: BookState, event: BookEvent): TransitionR
       return { state: "opening-front", accepted: true };
     case "opening-front:FRONT_OPENED":
       return { state: "open-spread", accepted: true };
+    case "closed-back-left:OPEN_REQUEST":
+      return { state: "opening-back", accepted: true };
+    case "opening-back:BACK_OPENED":
+      return { state: "open-spread", accepted: true };
     case "open-spread:FRONT_CLOSE_REQUEST":
       return { state: "closing-front", accepted: true };
     case "closing-front:FRONT_CLOSED":
@@ -36,8 +41,6 @@ export function reduceBookState(state: BookState, event: BookEvent): TransitionR
       return { state: "closing-back", accepted: true };
     case "closing-back:BACK_SLOT_REACHED":
       return { state: "closed-back-left", accepted: true };
-    case "closed-back-left:OPEN_REQUEST":
-      return { state: "opening-front", accepted: true };
     case "closed-back-left:RESET":
       return { state: "rotating-to-right", accepted: true };
     case "rotating-to-right:ROTATE_FINISHED":
@@ -46,6 +49,7 @@ export function reduceBookState(state: BookState, event: BookEvent): TransitionR
       return { state: "closed-front-centered", accepted: true };
     case "moving-to-right-slot:RESET":
     case "opening-front:RESET":
+    case "opening-back:RESET":
     case "closing-front:RESET":
     case "moving-front-to-center:RESET":
     case "open-spread:RESET":
