@@ -49,9 +49,12 @@ test("#9 the final physical soft leaf is blank on both recto and verso", () => {
   assert.deepEqual(recto.ref, { type: "structural" });
 });
 
-test("#10 END transition removes the exhausted right paper stack instead of painting over the cover edge", () => {
+test("#10 END keeps the real right paper stack and lets the widened back board cover it", () => {
   assert.doesNotMatch(css, /\.book-page--back-cover-inner \.page-surface::after/);
-  assert.match(css, /:has\(\.book-page--final-soft-recto\.\--simple\) \.paper-stack--right/s);
-  assert.match(css, /:has\(\.book-page--final-soft-recto\[style\*="display: block"\]\) \.paper-stack--right/s);
-  assert.match(css, /\.paper-stack--right[\s\S]*opacity:\s*0\s*!important[\s\S]*width:\s*0\s*!important[\s\S]*box-shadow:\s*none\s*!important/s);
+  assert.doesNotMatch(css, /\.paper-stack--right[\s\S]{0,300}width:\s*0/);
+  assert.doesNotMatch(css, /\.paper-stack--right[\s\S]{0,300}opacity:\s*0\s*!important/);
+  assert.match(
+    css,
+    /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\) \.paper-stack--right\s*\{[^}]*opacity:\s*1/s,
+  );
 });
