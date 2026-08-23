@@ -151,6 +151,35 @@
   opacity: 1;
 }
 
+/* PageFlip keeps non-current pages at inline display:none. A tab-bearing page
+   remains the physical owner even while buried: expose that owner as a
+   tab-only shell at the correct fore-edge, with its paper surface hidden. */
+.book-page[data-tab-parked-side][style*="display: none"] {
+  position: absolute !important;
+  top: 0 !important;
+  display: block !important;
+  z-index: 0 !important;
+  width: 720px !important;
+  height: 960px !important;
+  overflow: visible !important;
+  pointer-events: none;
+  transform: none !important;
+  clip-path: none !important;
+  -webkit-clip-path: none !important;
+}
+
+.book-page[data-tab-parked-side="left"][style*="display: none"] {
+  left: 0 !important;
+}
+
+.book-page[data-tab-parked-side="right"][style*="display: none"] {
+  left: 720px !important;
+}
+
+.book-page[data-tab-parked-side][style*="display: none"] > .page-surface {
+  visibility: hidden;
+}
+
 .physical-tab {
   --tab-hit-width: max(54px, calc(36px / var(--book-scale, 1)));
   --tab-hit-height: max(30px, calc(36px / var(--book-scale, 1)));
