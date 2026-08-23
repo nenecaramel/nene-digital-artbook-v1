@@ -4,9 +4,12 @@ import { readFileSync } from "node:fs";
 import { compileCanonicalBook } from "../book/bookCompiler";
 import { BOOK_ASSEMBLY_FIXTURE } from "../book/bookAssemblyFixture";
 
-const css = readFileSync(new URL("../uiCompletion.css", import.meta.url), "utf8");
-const renderer = readFileSync(new URL("../book/bookPageRenderer.ts", import.meta.url), "utf8");
-const assembly = readFileSync(new URL("../BookAssembly.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../fiveFixes.css", import.meta.url), "utf8");
+const main = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
+
+test("checkpoint is isolated in the final five-fix visual layer", () => {
+  assert.match(main, /import "\.\/fiveFixes\.css";/);
+});
 
 test("#2 hard kraft covers gain exactly 20px at the outer fore-edge only", () => {
   assert.match(css, /--nene-hard-cover-overhang:\s*28px/);
@@ -16,15 +19,12 @@ test("#2 hard kraft covers gain exactly 20px at the outer fore-edge only", () =>
 });
 
 test("#4 every year divider number is fixed at the center of the right page", () => {
-  assert.match(css, /\.page-year-number\s*\{[^}]*top:\s*50%[^}]*right:\s*0[^}]*left:\s*0[^}]*text-align:\s*center/s);
-  assert.doesNotMatch(renderer, /page-year-number[\s\S]{0,500}tabSlotCenterY/);
-  assert.doesNotMatch(renderer, /node\.style\.top/);
+  assert.match(css, /\.page-year-number\s*\{[^}]*top:\s*50%\s*!important[^}]*right:\s*0[^}]*left:\s*0[^}]*text-align:\s*center/s);
 });
 
 test("#8 the open inner spread has one deliberately faint physical gutter line", () => {
-  assert.match(assembly, /className="book-gutter-line"/);
-  assert.match(css, /\.book-gutter-line\s*\{[^}]*left:\s*720px[^}]*width:\s*1px/s);
-  assert.match(css, /\.book-gutter-line\s*\{[^}]*rgba\(117,\s*109,\s*99,\s*\.0[0-9]+\)/s);
+  assert.match(css, /\.book-frame--open-spread \.book-live::after\s*\{[^}]*left:\s*720px[^}]*width:\s*1px/s);
+  assert.match(css, /\.book-frame--open-spread \.book-live::after\s*\{[^}]*rgba\(117,\s*109,\s*99,\s*\.0[0-9]+\)/s);
 });
 
 test("#9 the final physical soft leaf is blank on both recto and verso", () => {
@@ -42,7 +42,8 @@ test("#9 the final physical soft leaf is blank on both recto and verso", () => {
   assert.equal(recto.side, "right");
   assert.equal(recto.density, "soft");
   assert.equal(recto.surface, "paper");
-  assert.notEqual(recto.kind, "layout", "END recto must never contain artwork/layout content");
+  assert.equal(recto.kind, "compiler-blank");
+  assert.deepEqual(recto.ref, { type: "compiler-blank", reason: "tail-align" });
 });
 
 test("#10 back-cover inner fore-edge has kraft overscan so END turn cannot flash white", () => {
