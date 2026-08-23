@@ -7,6 +7,7 @@ import "./styles.css";
 import "./assembly.css";
 import "./assemblyCorrections.css";
 import "./uiCompletion.css";
+import "./fiveFixes.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
