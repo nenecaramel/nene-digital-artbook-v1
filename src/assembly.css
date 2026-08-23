@@ -151,49 +151,46 @@
   opacity: 1;
 }
 
-/* Buried leaf tabs live on the physical left/right paper-stack edges. These
-   rails sit below PageFlip's page content, so the portion buried inside the
-   book is naturally occluded instead of floating above the spread. */
-.physical-tab-stack {
-  position: absolute;
-  top: 8px;
-  z-index: 1;
-  width: 0;
-  height: 960px;
-  overflow: visible;
-  transform: translateX(0);
+/* PageFlip keeps non-current pages at inline display:none. A tab-bearing page
+   remains the physical owner even while buried: expose that owner as a
+   tab-only shell at the correct fore-edge, with its paper surface hidden. */
+.book-page[data-tab-parked-side][style*="display: none"] {
+  position: absolute !important;
+  top: 0 !important;
+  display: block !important;
+  z-index: 0 !important;
+  width: 720px !important;
+  height: 960px !important;
+  overflow: visible !important;
   pointer-events: none;
-  transform-style: preserve-3d;
-  will-change: transform;
+  transform: none !important;
+  clip-path: none !important;
+  -webkit-clip-path: none !important;
 }
 
-.physical-tab-stack--left {
-  left: 0;
+.book-page[data-tab-parked-side="left"][style*="display: none"] {
+  left: 0 !important;
 }
 
-.physical-tab-stack--right {
-  left: 1440px;
+.book-page[data-tab-parked-side="right"][style*="display: none"] {
+  left: 720px !important;
 }
 
-/* Closed front uses the same local shell translation as .book-live. */
-.book-frame--closed-front-centered .physical-tab-stack {
-  transform: translateX(-364px);
+.book-page[data-tab-parked-side][style*="display: none"] > .page-surface {
+  visibility: hidden;
 }
 
-.book-frame--moving-to-right-slot .physical-tab-stack {
-  transform: translateX(0);
-  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
+/* When PageFlip is actively turning one face of a physical leaf, keep the
+   parked opposite face owned by its page but visually silent until the turn
+   settles. This prevents recto/verso from appearing at both fore-edges. */
+.book-page[data-tab-parked-side="right"]:has(+ .book-page[style*="z-index: 5"] > .physical-tab[data-tab-face="verso"])
+  > .physical-tab[data-tab-face="recto"] {
+  visibility: hidden;
 }
 
-.book-frame--moving-front-to-center .physical-tab-stack {
-  transform: translateX(-364px);
-  transition: transform 420ms cubic-bezier(.22,.61,.36,1);
-}
-
-/* During the 180deg closed-shell reset the live PageFlip book is hidden. Do
-   not leave a flat tab rail floating above that 3D shell. */
-.book-frame--rotating-to-right .physical-tab-stack,
-.book-frame--recentering .physical-tab-stack {
+.book-page[style*="z-index: 5"]:has(> .physical-tab[data-tab-face="recto"])
+  + .book-page[data-tab-parked-side="left"]
+  > .physical-tab[data-tab-face="verso"] {
   visibility: hidden;
 }
 
@@ -212,11 +209,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.physical-tab[data-owner="stack"] {
-  z-index: var(--tab-stack-layer);
-}
-
-.physical-tab[data-owner="page"] {
+.physical-tab[data-owner="leaf-page"] {
   z-index: 40;
 }
 
@@ -351,7 +344,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .physical-tab-stack,
   .year-jump-hint {
     transition-duration: 1ms !important;
     animation-duration: 1ms !important;

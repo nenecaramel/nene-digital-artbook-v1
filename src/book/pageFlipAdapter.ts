@@ -1,4 +1,6 @@
 import * as pageFlipModule from "page-flip";
+import { buildPhysicalLeafFrameClip, type LeafClipRole } from "./physicalLeafClip";
+import { syncPhysicalTabFacesForFrame, type PhysicalTabFramePoint } from "./physicalTabFrameSync";
 import type {
   AdapterFlipEvent,
   AdapterStateEvent,
@@ -32,6 +34,7 @@ const PAGE_FLIP_OPTIONS = {
   height: 960,
   size: "fixed",
   autoSize: false,
+  startZIndex: 0,
   maxShadowOpacity: 0.2,
   showCover: true,
   usePortrait: false,
@@ -42,6 +45,106 @@ const PAGE_FLIP_OPTIONS = {
   showPageCorners: false,
   disableFlipByClick: true,
 };
+
+const TAB_VISUAL_WIDTH = 54;
+const TAB_VISUAL_HEIGHT = 30;
+
+type PhysicalLeafPage = {
+  getElement: () => HTMLElement;
+};
+
+type PhysicalLeafCalculation = {
+  getBottomClipArea: () => Array<PhysicalTabFramePoint | null>;
+};
+
+type PhysicalLeafFlipController = {
+  getCalculation: () => PhysicalLeafCalculation | null;
+};
+
+type PhysicalLeafRender = {
+  drawFrame: () => void;
+  flippingPage: PhysicalLeafPage | null;
+  bottomPage: PhysicalLeafPage | null;
+  getRect: () => { pageWidth: number };
+};
+
+type PageFlipInternals = PageFlipInstance & {
+  getRender: () => PhysicalLeafRender;
+  getFlipController: () => PhysicalLeafFlipController;
+};
+
+function cssNumber(node: HTMLElement, property: string): number | null {
+  const value = Number.parseFloat(node.style.getPropertyValue(property));
+  return Number.isFinite(value) ? value : null;
+}
+
+function applyPhysicalLeafFrameClip(
+  page: PhysicalLeafPage | null,
+  role: LeafClipRole,
+  pageWidth: number,
+): void {
+  if (!page) return;
+  const element = page.getElement();
+  const tab = element.querySelector<HTMLElement>(".physical-tab[data-tab-id]");
+  if (!tab) return;
+
+  const centerY = cssNumber(tab, "--tab-center-y");
+  const protrusion = cssNumber(tab, "--tab-protrusion");
+  if (centerY === null || protrusion === null) return;
+
+  const clip = buildPhysicalLeafFrameClip(
+    element.style.clipPath,
+    role,
+    {
+      side: tab.dataset.side === "left" ? "left" : "right",
+      centerY,
+      protrusion,
+      visualWidth: TAB_VISUAL_WIDTH,
+      visualHeight: TAB_VISUAL_HEIGHT,
+    },
+    tab.style.visibility !== "hidden",
+    pageWidth,
+  );
+
+  element.style.clipPath = clip;
+  element.style.setProperty("-webkit-clip-path", clip);
+}
+
+function validRevealArea(
+  calculation: PhysicalLeafCalculation | null,
+): PhysicalTabFramePoint[] | null {
+  if (!calculation) return null;
+  return calculation
+    .getBottomClipArea()
+    .filter((point): point is PhysicalTabFramePoint => point !== null);
+}
+
+function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLElement): void {
+  const internals = instance as PageFlipInternals;
+  const render = internals.getRender();
+  const flipController = internals.getFlipController();
+  const originalDrawFrame = render.drawFrame.bind(render);
+
+  render.drawFrame = () => {
+    originalDrawFrame();
+    const calculation = flipController.getCalculation();
+    const pageWidth = render.getRect().pageWidth;
+
+    syncPhysicalTabFacesForFrame(host, {
+      flipping: render.flippingPage?.getElement() ?? null,
+      bottom: render.bottomPage?.getElement() ?? null,
+      flippingRevealArea: validRevealArea(calculation),
+      pageWidth,
+    });
+
+    // PageFlip has already restored each active soft page's original polygon
+    // for this frame. Only now, after the visible tab face is known, enlarge
+    // the matching physical leaf. A hidden moving face must not reserve a
+    // white tab-shaped paper region before the fold reaches its anchor.
+    applyPhysicalLeafFrameClip(render.flippingPage, "flipping", pageWidth);
+    applyPhysicalLeafFrameClip(render.bottomPage, "bottom", pageWidth);
+  };
+}
 
 function legacyPageMarkup(page: EnginePageDescriptor): string {
   if (page.role === "front-cover-outer") {
@@ -164,6 +267,7 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
       withScopedRaf(() => {
         instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
       });
+      if (instance) installPhysicalTabFrameSync(instance, engineRoot);
       destroyed = false;
     },
     next(corner = "top") {
