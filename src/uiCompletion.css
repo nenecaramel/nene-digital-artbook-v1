@@ -64,8 +64,44 @@ body,
 .book-frame--open-spread::before,
 .book-frame--open-spread::after,
 .book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  width: 748px;
   background-color: var(--nene-kraft);
   box-shadow: 0 16px 34px rgba(41, 35, 28, .10);
+}
+
+.book-frame--open-spread::before,
+.book-frame--opening-front:has(.book-page--back-cover-outer[style*="display: block"])::before {
+  left: -28px;
+}
+
+.book-page--front-cover-outer .page-surface,
+.book-page--back-cover-inner .page-surface {
+  right: -28px;
+}
+
+.book-page--front-cover-inner .page-surface,
+.book-page--back-cover-outer .page-surface {
+  left: -28px;
+}
+
+/* The gutter is intentionally only just perceptible: one neutral pixel above
+   the open paper, without becoming a graphic divider. */
+.book-frame--open-spread .book-live::after {
+  position: absolute;
+  top: 0;
+  left: 720px;
+  z-index: 25;
+  width: 1px;
+  height: 960px;
+  content: "";
+  background: rgba(40, 36, 31, .045);
+  pointer-events: none;
+}
+
+/* Once the END leaf exposes the inside back cover, no white paper-stack edge
+   may remain beyond that kraft fore-edge. */
+.book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
+  opacity: 0;
 }
 
 /* ---------- cover / title / index / year ---------- */
@@ -181,8 +217,10 @@ body,
 
 .page-year-number {
   position: absolute;
-  right: 88px;
-  transform: translateY(-50%);
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
   color: var(--nene-ink);
   font-size: 64px;
   font-weight: 400;
