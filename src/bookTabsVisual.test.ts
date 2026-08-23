@@ -13,6 +13,25 @@ test("physical tab faces have no independent stack or portal owner", () => {
   );
 });
 
+test("hidden owner pages expose only their physical tab protrusion", () => {
+  assert.match(
+    assemblyCss,
+    /\.book-page\[data-tab-parked-side\]\[style\*="display: none"\][\s\S]*display:\s*block\s*!important/s,
+  );
+  assert.match(
+    assemblyCss,
+    /\.book-page\[data-tab-parked-side="right"\]\[style\*="display: none"\][\s\S]*left:\s*720px\s*!important/s,
+  );
+  assert.match(
+    assemblyCss,
+    /\.book-page\[data-tab-parked-side="left"\]\[style\*="display: none"\][\s\S]*left:\s*0\s*!important/s,
+  );
+  assert.match(
+    assemblyCss,
+    /\.book-page\[data-tab-parked-side\]\[style\*="display: none"\] > \.page-surface\s*\{[^}]*visibility:\s*hidden/s,
+  );
+});
+
 test("tab visual geometry is anchored by protrusion on the owning page fore-edge", () => {
   assert.match(
     assemblyCss,
