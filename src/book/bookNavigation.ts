@@ -42,7 +42,10 @@ export function targetAnchorForTab(book: CompiledBook, tab: PhysicalTab): Logica
     const anchorId = book.yearToAnchorId[String(tab.year)];
     target = anchorId ? book.anchorById[anchorId] : undefined;
   } else if (tab.kind === "final") {
-    target = book.anchors.find((anchor) => anchor.kind === "end");
+    // The END recto can share a spread with the last content page. In that
+    // fixture shape the canonical spread is a content anchor, not anchor:end,
+    // so physical ownership is the stable target identity.
+    target = book.anchors.find((anchor) => anchor.rightPageId === tab.rectoPageId);
   }
 
   if (!target) {
