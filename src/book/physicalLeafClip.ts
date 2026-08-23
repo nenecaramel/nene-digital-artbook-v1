@@ -26,6 +26,16 @@ function polygonPoints(clip: string): Point[] | null {
   return points.length >= 3 ? points : null;
 }
 
+function signedArea(points: readonly Point[]): number {
+  let area = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const [x1, y1] = points[i];
+    const [x2, y2] = points[(i + 1) % points.length];
+    area += x1 * y2 - x2 * y1;
+  }
+  return area / 2;
+}
+
 function closedPath(points: readonly Point[]): string {
   const [first, ...rest] = points;
   return `M ${formatNumber(first[0])} ${formatNumber(first[1])}${rest
@@ -33,13 +43,26 @@ function closedPath(points: readonly Point[]): string {
     .join("")} Z`;
 }
 
-function rectPath(x1: number, y1: number, x2: number, y2: number): string {
-  return closedPath([
+function rectPoints(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  windingSign: number,
+): Point[] {
+  const positive: Point[] = [
     [x1, y1],
     [x2, y1],
     [x2, y2],
     [x1, y2],
-  ]);
+  ];
+  if (windingSign >= 0) return positive;
+  return [
+    [x1, y1],
+    [x1, y2],
+    [x2, y2],
+    [x2, y1],
+  ];
 }
 
 export function buildPhysicalLeafClip(
@@ -65,5 +88,18 @@ export function buildPhysicalLeafClip(
     x2 = role === "flipping" ? x1 + tab.visualWidth : 0;
   }
 
-  return `path("${closedPath(paperPoints)} ${rectPath(x1, y1, x2, y2)}")`;
+  const paperWinding = signedArea(paperPoints);
+  const tabPoints = rectPoints(x1, y1, x2, y2, paperWinding);
+  return `path("${closedPath(paperPoints)} ${closedPath(tabPoints)}")`;
+}
+
+export function buildPhysicalLeafFrameClip(
+  originalClip: string,
+  role: LeafClipRole,
+  tab: LeafTabGeometry,
+  flippingTabVisible: boolean,
+  pageWidth = 720,
+): string {
+  if (role === "flipping" && !flippingTabVisible) return originalClip;
+  return buildPhysicalLeafClip(originalClip, role, tab, pageWidth);
 }
