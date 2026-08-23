@@ -26,19 +26,20 @@ function pageSurfaceById(host: HTMLElement, pageId: string): HTMLElement | null 
 }
 
 export function createPhysicalTabsView(
-  host: HTMLElement,
+  pageHost: HTMLElement,
   book: CompiledBook,
   tabs: readonly PhysicalTab[],
   onActivate: (tab: PhysicalTab) => void,
+  portalHost: HTMLElement = pageHost,
 ): PhysicalTabsView {
-  const portal = host.ownerDocument.createElement("div");
+  const portal = pageHost.ownerDocument.createElement("div");
   portal.className = "physical-tabs-portal";
   portal.setAttribute("aria-label", "Book index tabs");
-  host.append(portal);
+  portalHost.append(portal);
 
   const buttonById = new Map<string, HTMLButtonElement>();
   for (const tab of tabs) {
-    const button = host.ownerDocument.createElement("button");
+    const button = pageHost.ownerDocument.createElement("button");
     button.type = "button";
     button.className = "physical-tab";
     button.dataset.tabId = tab.id;
@@ -46,7 +47,7 @@ export function createPhysicalTabsView(
     if (tab.year !== null) button.dataset.year = String(tab.year);
     button.setAttribute("aria-label", tab.kind === "year" ? `Jump to ${tab.label}` : tab.label);
 
-    const visual = host.ownerDocument.createElement("span");
+    const visual = pageHost.ownerDocument.createElement("span");
     visual.className = "physical-tab__visual";
     visual.textContent = tab.label;
     button.append(visual);
@@ -75,7 +76,7 @@ export function createPhysicalTabsView(
     pageId: string,
     side: "left" | "right",
   ): boolean => {
-    const surface = pageSurfaceById(host, pageId);
+    const surface = pageSurfaceById(pageHost, pageId);
     if (!surface) return false;
     if (button.parentElement !== surface) surface.append(button);
     button.dataset.side = side;
