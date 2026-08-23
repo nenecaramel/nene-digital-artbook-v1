@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   ASSEMBLY_BOOK,
   ASSEMBLY_PAGE_DESCRIPTORS,
@@ -7,6 +8,8 @@ import {
   currentAnchorForEnginePageIndex,
 } from "./BookAssembly";
 import { paperStackThickness } from "./book/paperStack";
+
+const assemblySource = readFileSync(new URL("./BookAssembly.tsx", import.meta.url), "utf8");
 
 test("BookAssembly is driven by one compiled canonical fixture book", () => {
   assert.deepEqual(
@@ -32,4 +35,12 @@ test("stable engine page indices resolve canonical anchors and PaperStack consum
   }
 
   assert.equal(currentAnchorForEnginePageIndex(ASSEMBLY_BOOK, -1), null);
+});
+
+test("Task 12 uses canonical real-turn navigation and removes the fake far-jump path", () => {
+  assert.match(assemblySource, /planAnchorJump/);
+  assert.match(assemblySource, /targetAnchorForTab/);
+  assert.match(assemblySource, /setFlippingTime\(plan\.turnMs\)/);
+  assert.doesNotMatch(assemblySource, /FAR_HINT_MS|JumpHint|setJumpHint|year-jump-hint/);
+  assert.doesNotMatch(assemblySource, /turnToPage\(plan\.targetEnginePageIndex\)/);
 });
