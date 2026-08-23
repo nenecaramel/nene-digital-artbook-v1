@@ -31,6 +31,12 @@
   left: -28px;
 }
 
+/* The back cover now reopens in its own state. Keep the real page stack visible
+   while the hard cover turns; do not synthesize another kraft board. */
+.book-frame--opening-back .paper-stack {
+  opacity: 1;
+}
+
 /* #4 — every year divider uses one fixed right-page center, independent of
    tab slot geometry. */
 .page-year-number {
@@ -76,5 +82,8 @@
 }
 
 /* #10 — the right PaperStack remains a real physical stack all the way to the
-   terminal hard cover. Do not zero or hide it to mask a seam: the widened
-   748px back board is the layer that must cover the exhausted paper edge. */
+   terminal hard cover. Override the older Task-9 hide rule; the widened 748px
+   back board is the layer that covers the exhausted paper edge. */
+.book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
+  opacity: 1;
+}
