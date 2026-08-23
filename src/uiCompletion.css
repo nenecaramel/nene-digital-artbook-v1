@@ -270,14 +270,9 @@ body,
 
 /* ---------- physical tabs ---------- */
 
+/* Geometry belongs to assembly.css. This late skin layer may style the tab,
+   but must not reintroduce the old 54px centered-grid geometry. */
 .physical-tab__visual {
-  position: absolute;
-  top: 50%;
-  display: grid;
-  width: 54px;
-  height: 30px;
-  place-items: center;
-  transform: translateY(-50%);
   border: 0;
   border-radius: 1px;
   color: var(--nene-ink);
