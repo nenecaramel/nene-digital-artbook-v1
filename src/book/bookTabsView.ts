@@ -19,6 +19,8 @@ type TabSide = "left" | "right";
 type TabFacePair = {
   recto: HTMLElement;
   verso: HTMLElement;
+  rectoOwner: HTMLElement;
+  versoOwner: HTMLElement;
 };
 
 function pageNodeById(host: HTMLElement, pageId: string): HTMLElement | null {
@@ -103,7 +105,7 @@ export function createPhysicalTabsView(
 
     rectoOwner.append(recto);
     versoOwner.append(verso);
-    facesById.set(tab.id, { recto, verso });
+    facesById.set(tab.id, { recto, verso, rectoOwner, versoOwner });
   }
 
   return {
@@ -120,10 +122,22 @@ export function createPhysicalTabsView(
           node.style.setProperty("--tab-center-y", `${tabSlotCenterY(tab.slotIndex)}px`);
           node.style.setProperty("--tab-protrusion", `${active ? 32 : 22}px`);
         }
+
+        delete pair.rectoOwner.dataset.tabParkedSide;
+        delete pair.versoOwner.dataset.tabParkedSide;
+
+        const versoIndex = book.pageIndexById[tab.versoPageId];
+        if (input.currentPageIndex >= versoIndex) {
+          pair.versoOwner.dataset.tabParkedSide = "left";
+        } else {
+          pair.rectoOwner.dataset.tabParkedSide = "right";
+        }
       }
     },
     destroy() {
       for (const pair of facesById.values()) {
+        delete pair.rectoOwner.dataset.tabParkedSide;
+        delete pair.versoOwner.dataset.tabParkedSide;
         pair.recto.remove();
         pair.verso.remove();
       }
