@@ -195,11 +195,12 @@
 }
 
 .physical-tab {
-  --tab-hit-width: max(54px, calc(36px / var(--book-scale, 1)));
+  --tab-hit-width: max(var(--tab-protrusion), calc(36px / var(--book-scale, 1)));
+  --tab-open-hit-width: max(var(--tab-visual-width), calc(36px / var(--book-scale, 1)));
   --tab-hit-height: max(30px, calc(36px / var(--book-scale, 1)));
   position: absolute;
   top: calc(var(--tab-center-y) - var(--tab-hit-height) / 2);
-  width: var(--tab-hit-width);
+  width: var(--tab-open-hit-width);
   height: var(--tab-hit-height);
   margin: 0;
   padding: 0;
@@ -223,15 +224,33 @@
   left: calc(var(--tab-protrusion) * -1);
 }
 
+/* On a closed cover only the truly exposed tab area may own the hit target.
+   The visual can still extend under the cover, but that hidden in-board part
+   must never steal the cover click. The 36px minimum is compensated for the
+   whole-book scale and expands only outward from the fore-edge. */
+.physical-tab[data-book-state="closed-front-centered"][data-side="right"] {
+  left: 100%;
+  right: auto;
+  width: var(--tab-hit-width);
+}
+
+.physical-tab[data-book-state="closed-back-left"][data-side="left"] {
+  right: 100%;
+  left: auto;
+  width: var(--tab-hit-width);
+}
+
 .physical-tab__visual {
   position: absolute;
   top: 50%;
-  display: grid;
-  width: 54px;
+  display: flex;
+  box-sizing: border-box;
+  width: var(--tab-visual-width);
   height: 30px;
-  place-items: center;
+  align-items: center;
   transform: translateY(-50%);
   border-radius: 1px;
+  padding: 0 10px;
   color: #28241f;
   background: #e7ddcc;
   box-shadow: 0 2px 5px rgba(41, 35, 28, .10);
@@ -245,10 +264,22 @@
 
 .physical-tab[data-side="right"] .physical-tab__visual {
   right: 0;
+  justify-content: flex-end;
+  text-align: right;
 }
 
 .physical-tab[data-side="left"] .physical-tab__visual {
   left: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.physical-tab[data-book-state="closed-front-centered"][data-side="right"] .physical-tab__visual {
+  right: calc(var(--tab-hit-width) - var(--tab-protrusion));
+}
+
+.physical-tab[data-book-state="closed-back-left"][data-side="left"] .physical-tab__visual {
+  left: calc(var(--tab-hit-width) - var(--tab-protrusion));
 }
 
 .physical-tab:focus-visible .physical-tab__visual {
