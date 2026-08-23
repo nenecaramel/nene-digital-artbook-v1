@@ -167,6 +167,14 @@ button {
   background: #f7f4ec;
 }
 
+/* A turning hard leaf owns one visible material face at a time. Explicitly
+   hide the child surface backface so browser 3D compositing cannot paint a
+   second copy of the same kraft/paper artwork behind the PageFlip hard face. */
+.book-page--hard:not(.--simple) > .page-surface {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 .book-page--surface-paper .page-surface {
   background: #f7f4ec;
 }
@@ -346,14 +354,17 @@ button {
     0 8px 18px rgba(41, 35, 28, .10);
 }
 
+/* Front/back artwork occupies one material plane. The explicit ::before edge
+   remains the only depth geometry, so a side view cannot expose a second
+   full-size kraft copy. */
 .closed-shell__face--back {
   display: block;
-  transform: translateZ(var(--closed-book-half-depth));
+  transform: translateZ(0);
 }
 
 .closed-shell__face--front {
   display: block;
-  transform: rotateY(180deg) translateZ(var(--closed-book-half-depth));
+  transform: rotateY(180deg) translateZ(0);
 }
 
 .book-status {
