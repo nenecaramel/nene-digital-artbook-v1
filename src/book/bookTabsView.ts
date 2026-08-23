@@ -1,5 +1,10 @@
 import type { CompiledBook } from "./bookModel";
-import { tabSlotCenterY, type PhysicalTab } from "./bookTabs";
+import {
+  TAB_FIXED_PROTRUSION,
+  tabSlotCenterY,
+  tabVisualWidth,
+  type PhysicalTab,
+} from "./bookTabs";
 import type { BookState } from "./types";
 
 export type PhysicalTabsViewSync = {
@@ -106,6 +111,7 @@ export function createPhysicalTabsView(
       for (const tab of tabs) {
         const pair = facesById.get(tab.id)!;
         const active = tab.kind === "year" && tab.year === input.activeYear;
+        const visualWidth = tabVisualWidth(tab.slotIndex);
 
         for (const node of [pair.recto, pair.verso]) {
           node.dataset.active = active ? "true" : "false";
@@ -113,7 +119,8 @@ export function createPhysicalTabsView(
           node.dataset.currentPageIndex = String(input.currentPageIndex);
           node.style.setProperty("--book-scale", String(input.bookScale));
           node.style.setProperty("--tab-center-y", `${tabSlotCenterY(tab.slotIndex)}px`);
-          node.style.setProperty("--tab-protrusion", `${active ? 32 : 22}px`);
+          node.style.setProperty("--tab-protrusion", `${TAB_FIXED_PROTRUSION}px`);
+          node.style.setProperty("--tab-visual-width", `${visualWidth}px`);
         }
 
         delete pair.rectoOwner.dataset.tabParkedSide;
