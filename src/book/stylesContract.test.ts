@@ -36,9 +36,14 @@ test("closing the opened front cover keeps the right base, then recenters the cl
   assert.match(recenterRule, /420ms/);
 });
 
-test("closed reset shell exposes a recessed white page block between kraft covers", () => {
+test("closed reset shell exposes the same recessed page block inside the current 748px cover", () => {
   assert.match(styles, /--closed-book-depth:\s*24px/);
-  assert.match(styles, /\.closed-shell::before[\s\S]*?top:\s*8px;[\s\S]*?left:\s*8px;[\s\S]*?height:\s*960px;/);
+  assert.match(styles, /\.closed-shell-track[\s\S]*?width:\s*var\(--nene-hard-cover-width,\s*748px\)/);
+  assert.match(styles, /\.closed-shell\s*\{[\s\S]*?width:\s*var\(--nene-hard-cover-width,\s*748px\)/);
+  assert.match(
+    styles,
+    /\.closed-shell::before[\s\S]*?top:\s*8px;[\s\S]*?left:\s*var\(--nene-hard-cover-overhang,\s*28px\);[\s\S]*?height:\s*960px;/,
+  );
   assert.match(styles, /#f7f4ec\s+3px\s+21px/);
   assert.match(styles, /\.closed-shell__face--back[\s\S]*?translateZ\(var\(--closed-book-half-depth\)\)/);
   assert.match(styles, /\.closed-shell__face--front[\s\S]*?rotateY\(180deg\)\s+translateZ\(var\(--closed-book-half-depth\)\)/);
