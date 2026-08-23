@@ -1,5 +1,9 @@
 import * as pageFlipModule from "page-flip";
-import type { AdapterFlipEvent, AdapterStateEvent, SpikePage } from "./types";
+import type {
+  AdapterFlipEvent,
+  AdapterStateEvent,
+  EnginePageDescriptor,
+} from "./types";
 
 const PageFlip = pageFlipModule.PageFlip ?? pageFlipModule.default.PageFlip;
 type PageFlipInstance = InstanceType<typeof pageFlipModule.PageFlip>;
@@ -10,7 +14,7 @@ export type BookPoint = { x: number; y: number };
 export type FlipCorner = "top" | "bottom";
 
 export type PageFlipAdapter = {
-  mount(pages: readonly SpikePage[]): void;
+  mount(pages: readonly EnginePageDescriptor[]): void;
   next(corner?: FlipCorner): void;
   previous(corner?: FlipCorner): void;
   startPointer(point: BookPoint): void;
@@ -39,7 +43,7 @@ const PAGE_FLIP_OPTIONS = {
   disableFlipByClick: true,
 };
 
-function pageMarkup(page: SpikePage): string {
+function legacyPageMarkup(page: EnginePageDescriptor): string {
   if (page.role === "front-cover-outer") {
     return '<span class="page-cover-title">NENE</span>';
   }
@@ -136,11 +140,17 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
         node.dataset.pageId = page.id;
         node.dataset.role = page.role;
         node.dataset.surface = page.surface;
+        if (page.canonicalKind) node.dataset.canonicalKind = page.canonicalKind;
+        if (page.canonicalPageNumber !== undefined && page.canonicalPageNumber !== null) {
+          node.dataset.canonicalPageNumber = String(page.canonicalPageNumber);
+        }
+        if (page.layoutSegment) node.dataset.layoutSegment = page.layoutSegment;
         node.setAttribute("aria-label", page.label);
 
         const surface = document.createElement("div");
         surface.className = "page-surface";
-        surface.innerHTML = pageMarkup(page);
+        if (page.renderSurface) page.renderSurface(surface);
+        else surface.innerHTML = legacyPageMarkup(page);
         node.append(surface);
         return node;
       });
@@ -181,9 +191,6 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
     },
     cancelPointer() {
       if (!destroyed) {
-        // A centered point is outside PageFlip's corner-only click region. With
-        // disableFlipByClick=true this clears the internal touch latch without
-        // creating a second click path.
         instance?.userStop({ x: 720, y: 480 }, false);
       }
     },
