@@ -6,6 +6,7 @@ import { BOOK_ASSEMBLY_FIXTURE } from "../book/bookAssemblyFixture";
 
 const css = readFileSync(new URL("../fiveFixes.css", import.meta.url), "utf8");
 const main = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
+const adapter = readFileSync(new URL("../book/pageFlipAdapter.ts", import.meta.url), "utf8");
 
 function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -75,17 +76,13 @@ test("#10 keeps the real right stack but contains it under the hard board once i
   );
 });
 
-test("#10 lets the real inside back cover keep its 28px fore-edge when PageFlip temporarily draws it with a soft polygon", () => {
-  const coverRevealRule = ruleBody(
-    '.book-frame--open-spread .book-page--back-cover-inner[style*="clip-path: polygon"]',
+test("#10 preserves the full END flipping leaf and extends only the bottom inside-back-cover polygon", () => {
+  assert.doesNotMatch(
+    css,
+    /\.book-frame--open-spread \.book-page--back-cover-inner\[style\*="clip-path: polygon"\][\s\S]*clip-path:\s*inset\([^}]*!important/,
   );
-  assert.match(
-    coverRevealRule,
-    /clip-path:\s*inset\(0 calc\(var\(--nene-hard-cover-overhang\) \* -1\) 0 0\)\s*!important/,
-  );
-  assert.match(
-    coverRevealRule,
-    /-webkit-clip-path:\s*inset\(0 calc\(var\(--nene-hard-cover-overhang\) \* -1\) 0 0\)\s*!important/,
-  );
-  assert.doesNotMatch(coverRevealRule, /box-shadow|opacity|width|transform|z-index/);
+  assert.match(adapter, /applyTerminalBackCoverBottomClip/);
+  assert.match(adapter, /applyTerminalBackCoverBottomClip\(render\.bottomPage,\s*pageWidth\)/);
+  assert.doesNotMatch(adapter, /applyTerminalBackCoverBottomClip\(render\.flippingPage/);
+  assert.match(adapter, /element\.dataset\.role\s*!==\s*"back-cover-inner"/);
 });
