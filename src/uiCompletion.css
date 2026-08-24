@@ -409,6 +409,16 @@ body,
   -webkit-user-drag: none;
 }
 
+.artwork-detail__panel[data-orientation="portrait"] .artwork-detail__image {
+  max-width: min(46vw, 520px);
+  max-height: min(66svh, 620px);
+}
+
+.artwork-detail__panel[data-orientation="landscape"] .artwork-detail__image {
+  max-width: min(68vw, 900px);
+  max-height: min(58svh, 520px);
+}
+
 .artwork-detail__meta {
   display: flex;
   min-height: 42px;
@@ -522,6 +532,16 @@ body[data-artwork-detail-open="true"] .book-stage {
 
   .artwork-detail__image-wrap {
     padding: 18px 18px 0;
+  }
+
+  .artwork-detail__panel[data-orientation="portrait"] .artwork-detail__image {
+    max-width: min(84vw, 520px);
+    max-height: min(68svh, 520px);
+  }
+
+  .artwork-detail__panel[data-orientation="landscape"] .artwork-detail__image {
+    max-width: min(92vw, 720px);
+    max-height: min(56svh, 420px);
   }
 }
 

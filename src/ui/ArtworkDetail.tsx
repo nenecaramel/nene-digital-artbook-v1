@@ -21,7 +21,10 @@ export function ArtworkDetail({ artwork, onClose, closeButtonRef }: ArtworkDetai
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="artwork-detail__panel">
+      <div
+        className="artwork-detail__panel"
+        data-orientation={artwork.height > artwork.width ? "portrait" : "landscape"}
+      >
         <button
           ref={closeButtonRef}
           className="artwork-detail__close"
