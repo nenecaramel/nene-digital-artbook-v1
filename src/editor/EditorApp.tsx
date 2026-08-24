@@ -92,6 +92,20 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, "") || "untitled-artwork";
 }
 
+type SourceImageExtension = ".png" | ".jpg" | ".jpeg" | ".webp";
+
+function sourceImageExtension(fileName: string): SourceImageExtension | undefined {
+  const extension = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase();
+  if (extension === "png" || extension === "jpg" || extension === "jpeg" || extension === "webp") {
+    return `.${extension}`;
+  }
+  return undefined;
+}
+
+function authoritativeImageExtension(format: AnalyzeResult["format"]): ".png" | ".jpg" | ".webp" {
+  return format === "jpg" ? ".jpg" : `.${format}`;
+}
+
 function parseOptionalInteger(value: string, label: string): number | undefined {
   if (value.trim() === "") return undefined;
   const parsed = Number(value);
@@ -179,6 +193,9 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const currentLayouts = currentSection?.layouts ?? [];
   const ordinaryTargets = currentLayouts;
   const pairingTargets = currentLayouts.filter((layout) => layoutSupportsSinglePage(layout.layout));
+  const blankYear = Number(blankForm.sectionYear || state?.years[0]?.year);
+  const blankSection = state?.years.find((section) => section.year === blankYear);
+  const blankLayouts = blankSection?.layouts ?? [];
   const busy = status === "analyzing" || status === "saving" || status === "reordering";
 
   useEffect(() => {
@@ -224,11 +241,11 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
 
   useEffect(() => {
     if (!state) return;
-    const validTarget = currentLayouts.some((layout) => layout.id === blankForm.insertionTarget);
+    const validTarget = blankLayouts.some((layout) => layout.id === blankForm.insertionTarget);
     if (blankForm.insertionKind !== "section-end" && !validTarget) {
-      setBlankForm((previous) => ({ ...previous, insertionTarget: currentLayouts[0]?.id ?? "" }));
+      setBlankForm((previous) => ({ ...previous, insertionTarget: blankLayouts[0]?.id ?? "" }));
     }
-  }, [state, currentLayouts, blankForm.insertionKind, blankForm.insertionTarget]);
+  }, [state, blankLayouts, blankForm.insertionKind, blankForm.insertionTarget]);
 
   function updateArtworkField(field: keyof ArtworkForm, value: string): void {
     setArtworkForm((previous) => ({ ...previous, [field]: value }));
@@ -254,7 +271,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   async function handleFile(file: File | undefined): Promise<void> {
-    if (!file) return;
+    if (!file || busy) return;
     analysisRequestRef.current += 1;
     const requestId = analysisRequestRef.current;
     revokePreview();
@@ -266,16 +283,27 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     setError("");
     setMessage("");
     const suggestedId = slugify(file.name);
+    const sourceExtension = sourceImageExtension(file.name);
     setArtworkForm((previous) => ({
       ...previous,
       artworkId: previous.artworkId || suggestedId,
-      destinationRelativePath: previous.destinationRelativePath || `${previous.sectionYear || currentYear}/${suggestedId}.png`,
+      destinationRelativePath: previous.destinationRelativePath || (sourceExtension
+        ? `${previous.sectionYear || currentYear}/${suggestedId}${sourceExtension}`
+        : ""),
     }));
     setStatus("analyzing");
     try {
       const nextAnalysis = await api.analyzeArtwork(file);
       if (requestId !== analysisRequestRef.current) return;
       setAnalysis(nextAnalysis);
+      if (!sourceExtension) {
+        setArtworkForm((previous) => previous.destinationRelativePath
+          ? previous
+          : {
+              ...previous,
+              destinationRelativePath: `${previous.sectionYear || currentYear}/${suggestedId}${authoritativeImageExtension(nextAnalysis.format)}`,
+            });
+      }
       setStatus("ready");
     } catch (analyzeError) {
       if (requestId !== analysisRequestRef.current) return;
@@ -291,6 +319,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   function onDropFile(event: DragEvent<HTMLDivElement>): void {
     event.preventDefault();
     setDraggingFile(false);
+    if (busy) return;
     void handleFile(event.dataTransfer.files?.[0]);
   }
 
@@ -299,6 +328,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   async function handleSaveArtwork(): Promise<void> {
+    if (busy) return;
     if (!analysis) {
       setError("Analyze an artwork before saving");
       return;
@@ -335,6 +365,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   async function handleSaveBlank(): Promise<void> {
+    if (busy) return;
     try {
       const sectionYear = parseRequiredInteger(blankForm.sectionYear || artworkForm.sectionYear, "Section year");
       const input: SaveBlankInput = {
@@ -358,6 +389,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   async function handleReorder(input: ReorderInput): Promise<void> {
+    if (busy) return;
     setStatus("reordering");
     setError("");
     setMessage("");
@@ -378,6 +410,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   function handleDragStart(event: DragEvent<HTMLElement>, sectionYear: number, layoutId: string): void {
+    if (busy) return;
     const payload = JSON.stringify({ sectionYear, layoutId });
     draggedLayoutRef.current = { sectionYear, layoutId };
     event.dataTransfer.effectAllowed = "move";
@@ -386,6 +419,10 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
 
   function handleDrop(event: DragEvent<HTMLElement>, section: YearSection, targetLayoutId: string): void {
     event.preventDefault();
+    if (busy) {
+      draggedLayoutRef.current = null;
+      return;
+    }
     const raw = event.dataTransfer.getData("text/plain");
     let source = draggedLayoutRef.current;
     if (raw) {
@@ -407,7 +444,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         data-layout-id={layout.id}
         data-section-year={section.year}
         data-opaque={opaque ? "true" : "false"}
-        draggable
+        draggable={!busy}
         onDragStart={(event) => handleDragStart(event, section.year, layout.id)}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => handleDrop(event, section, layout.id)}
@@ -495,6 +532,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
               id="artwork-file"
               type="file"
               accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+              disabled={busy}
               onChange={onFileChange}
             />
             <label htmlFor="artwork-file">
@@ -580,7 +618,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
             </label>
             {blankForm.insertionKind !== "section-end" && <label>Target layout
               <select name="blankInsertionTarget" value={blankForm.insertionTarget} onChange={(event) => updateBlankField("insertionTarget", event.target.value)}>
-                {ordinaryTargets.map((layout) => <option key={layout.id} value={layout.id}>{layout.id}</option>)}
+                {blankLayouts.map((layout) => <option key={layout.id} value={layout.id}>{layout.id}</option>)}
               </select>
             </label>}
           </div>

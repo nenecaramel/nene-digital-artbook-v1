@@ -48,6 +48,12 @@ function fixtureState(): EditorState {
           { id: "right-layout", layout: "single", items: [{ artworkId: "second" }] },
         ],
       },
+      {
+        year: 2022,
+        layouts: [
+          { id: "2022-layout", layout: "full", items: [{ artworkId: "existing" }] },
+        ],
+      },
     ],
     manifest: undefined as never,
   };
@@ -65,6 +71,8 @@ function createApi(initialState = fixtureState()): {
   getState: () => EditorState;
   setSaveArtworkError: (error: Error | undefined) => void;
   setReorderError: (error: Error | undefined) => void;
+  setReorderPending: (pending: boolean) => void;
+  resolveReorder: () => void;
 } {
   let current = structuredClone(initialState);
   const calls: {
@@ -76,6 +84,8 @@ function createApi(initialState = fixtureState()): {
   } = { analyze: [], saveArtwork: [], saveBlank: [], reorder: [], fetchState: 0 };
   let saveArtworkError: Error | undefined;
   let reorderError: Error | undefined;
+  let reorderPending = false;
+  let resolveReorder: (() => void) | undefined;
   const api: EditorApi = {
     async fetchEditorState() {
       calls.fetchState += 1;
@@ -105,6 +115,9 @@ function createApi(initialState = fixtureState()): {
     async reorderArtwork(input) {
       calls.reorder.push(input as unknown as Record<string, unknown>);
       if (reorderError) throw reorderError;
+      if (reorderPending) {
+        await new Promise<void>((resolve) => { resolveReorder = resolve; });
+      }
       const next = structuredClone(current);
       const section = next.years.find((year) => year.year === input.sectionYear)!;
       const currentIndex = section.layouts.findIndex((layout) => layout.id === input.layoutId);
@@ -120,6 +133,8 @@ function createApi(initialState = fixtureState()): {
     getState: () => structuredClone(current),
     setSaveArtworkError: (error) => { saveArtworkError = error; },
     setReorderError: (error) => { reorderError = error; },
+    setReorderPending: (pending) => { reorderPending = pending; },
+    resolveReorder: () => { resolveReorder?.(); resolveReorder = undefined; },
   };
 }
 
@@ -204,8 +219,9 @@ function objectUrlApi(log: string[]): ObjectUrlApi {
   };
 }
 
-function layoutOrder(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>("[data-layout-id]")]
+function layoutOrder(container: HTMLElement, sectionYear = 2023): string[] {
+  const section = container.querySelector<HTMLElement>(`[aria-labelledby='year-${sectionYear}']`) ?? container;
+  return [...section.querySelectorAll<HTMLElement>("[data-layout-id]")]
     .map((element) => element.dataset.layoutId!);
 }
 
@@ -271,6 +287,26 @@ test("file analysis displays server metadata and only uses an object URL for pre
     assert.equal(mounted.container.querySelector("[data-testid='authoritative-metadata']")?.getAttribute("aria-readonly"), "true");
   } finally {
     mounted.cleanup();
+  }
+});
+
+test("destination suggestions preserve JPG and WebP source extensions", async () => {
+  for (const fileName of ["source.jpg", "source.webp"]) {
+    const setup = createApi();
+    const mounted = await mountApp(setup.api, objectUrlApi([]));
+    try {
+      await chooseFile(
+        mounted.dom,
+        mounted.container.querySelector<HTMLInputElement>("input[type='file']")!,
+        new mounted.dom.window.File([PNG_BYTES], fileName, { type: fileName.endsWith("jpg") ? "image/jpeg" : "image/webp" }),
+      );
+      assert.equal(
+        mounted.container.querySelector<HTMLInputElement>("input[name='destinationRelativePath']")?.value,
+        `2023/${fileName}`,
+      );
+    } finally {
+      mounted.cleanup();
+    }
   }
 });
 
@@ -344,6 +380,29 @@ test("blank page save is standalone and does not require an upload", async () =>
   }
 });
 
+test("blank targets follow the blank form section year", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='blankSectionYear']")!, "2022");
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='blankInsertionKind']")!, "before");
+    const target = mounted.container.querySelector<HTMLSelectElement>("select[name='blankInsertionTarget']")!;
+    assert.deepEqual([...target.options].map((option) => option.value), ["2022-layout"]);
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='save-blank']")!.click();
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    assert.deepEqual(setup.calls.saveBlank[0], {
+      layout: "blank",
+      layoutId: "blank-page",
+      sectionYear: 2022,
+      intent: { kind: "before", layoutId: "2022-layout", sectionYear: 2022 },
+    });
+  } finally {
+    mounted.cleanup();
+  }
+});
+
 test("complex layouts are opaque read-only cards but remain draggable as whole units", async () => {
   const setup = createApi();
   const mounted = await mountApp(setup.api, objectUrlApi([]));
@@ -390,6 +449,37 @@ test("failed reorder refetches server state and does not keep an optimistic orde
     assert.deepEqual(layoutOrder(mounted.container), ["existing-layout", "complex-layout", "blank-layout", "right-layout"]);
     assert.ok(setup.calls.fetchState >= 2);
     assert.match(mounted.container.textContent ?? "", /reorder rejected/);
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("busy reorder blocks a second reorder and file analysis", async () => {
+  const setup = createApi();
+  setup.setReorderPending(true);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    const source = mounted.container.querySelector<HTMLElement>("[data-layout-id='existing-layout']")!;
+    const target = mounted.container.querySelector<HTMLElement>("[data-layout-id='right-layout']")!;
+    const dataTransfer = { data: "", setData(_type: string, value: string) { this.data = value; }, getData() { return this.data; } };
+    await act(async () => {
+      source.dispatchEvent(dragEvent(mounted.dom, "dragstart", dataTransfer));
+      target.dispatchEvent(dragEvent(mounted.dom, "drop", dataTransfer));
+      await Promise.resolve();
+    });
+    assert.equal(mounted.container.querySelector<HTMLInputElement>("input[type='file']")?.disabled, true);
+    assert.equal(source.draggable, false);
+    await act(async () => source.dispatchEvent(dragEvent(mounted.dom, "dragstart", dataTransfer)));
+    await act(async () => target.dispatchEvent(dragEvent(mounted.dom, "drop", dataTransfer)));
+    await chooseFile(
+      mounted.dom,
+      mounted.container.querySelector<HTMLInputElement>("input[type='file']")!,
+      new mounted.dom.window.File([PNG_BYTES], "second.png", { type: "image/png" }),
+    );
+    assert.equal(setup.calls.reorder.length, 1);
+    assert.equal(setup.calls.analyze.length, 0);
+    setup.resolveReorder();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   } finally {
     mounted.cleanup();
   }
