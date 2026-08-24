@@ -15,6 +15,7 @@ const JPEG_1X1 = decodeBase64(
 const WEBP_1X1 = decodeBase64(
   "UklGRiIAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==",
 );
+const GIF_1X1 = decodeBase64("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==");
 
 test("analyzes original PNG bytes without changing them", () => {
   const original = PNG_1X1.slice();
@@ -64,7 +65,7 @@ test("rejects corrupt image bytes", () => {
 
 test("rejects unsupported image formats", () => {
   assert.throws(
-    () => analyzeImageBytes(Uint8Array.from(Buffer.from("GIF89a", "ascii"))),
-    /unsupported|format|image/i,
+    () => analyzeImageBytes(GIF_1X1),
+    /Unsupported image format: gif/i,
   );
 });
