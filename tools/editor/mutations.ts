@@ -12,7 +12,10 @@ export type InsertIntent =
   | { kind: "before"; layoutId: string; sectionYear: number }
   | { kind: "after"; layoutId: string; sectionYear: number }
   | { kind: "section-end"; sectionYear: number }
-  | { kind: "pair-right"; leftLayoutId: string; sectionYear: number };
+  | { kind: "right-of"; siblingLayoutId: string; sectionYear: number }
+  | { kind: "left-of"; siblingLayoutId: string; sectionYear: number };
+
+export type BlankInsertIntent = Exclude<InsertIntent, { kind: "right-of" | "left-of" }>;
 
 type ArtworkImportInput = {
   artwork: ManifestArtwork;
@@ -22,159 +25,314 @@ type ArtworkImportInput = {
   intent: InsertIntent;
 };
 
-const DEFAULT_BLANK_PLACEMENT = {
-  x: 0.36,
-  y: 0.36,
-  width: 0.28,
-  height: 0.28,
-  fit: "contain" as const,
+type BlankInsertInput = {
+  sectionYear: number;
+  layoutId: string;
+  intent: InsertIntent;
 };
+
+type PairIntent = Extract<InsertIntent, { kind: "right-of" | "left-of" }>;
+type SequenceIntent = Exclude<InsertIntent, PairIntent>;
+
+const SINGLE_PAGE_LAYOUTS = new Set<string>(["full", "single"]);
 
 function cloneManifest(manifest: ArtbookContentManifest): ArtbookContentManifest {
   return structuredClone(manifest);
-}
-
-function assertIntentSection(input: ArtworkImportInput): void {
-  if (input.intent.sectionYear !== input.sectionYear) {
-    throw new Error("Import intent sectionYear must match the selected section");
-  }
-}
-
-function assertSupportedLayout(layout: LayoutMode): void {
-  if (!(["full", "single", "spread-full", "spread-margin", "blank"] as string[]).includes(layout)) {
-    throw new Error(`Unsupported import layout: ${layout}`);
-  }
-}
-
-function assertUniqueIds(manifest: ArtbookContentManifest, input: ArtworkImportInput): void {
-  if (manifest.artworks.some((artwork) => artwork.id === input.artwork.id)) {
-    throw new Error(`Duplicate artwork id: ${input.artwork.id}`);
-  }
-
-  if (manifest.years.some((section) => section.layouts.some((layout) => layout.id === input.layoutId))) {
-    throw new Error(`Duplicate layout id: ${input.layoutId}`);
-  }
 }
 
 function compileManifest(manifest: ArtbookContentManifest): CompiledBook {
   return compileCanonicalBook(materializeArtbookContent(manifest));
 }
 
-function layoutPages(book: CompiledBook, year: number, layoutId: string) {
-  return book.pages.filter(
-    (page) =>
-      page.ref.type === "layout" && page.ref.year === year && page.ref.layoutId === layoutId,
-  );
+function sectionFor(
+  manifest: ArtbookContentManifest,
+  sectionYear: number,
+): ArtbookContentManifest["years"][number] {
+  const section = manifest.years.find((candidate) => candidate.year === sectionYear);
+  if (!section) {
+    throw new Error(`YearSection ${sectionYear} does not exist`);
+  }
+  return section;
 }
 
-function assertCanonicalPairRight(
-  book: CompiledBook,
+function assertIntentSection(
   sectionYear: number,
-  leftLayoutId: string,
-  newLayoutId: string,
+  intent: { sectionYear: number },
+): void {
+  if (intent.sectionYear !== sectionYear) {
+    throw new Error("Insertion intent sectionYear must match the selected section");
+  }
+}
+
+function assertAvailableLayoutId(
+  manifest: ArtbookContentManifest,
+  layoutId: string,
+): void {
+  if (manifest.years.some((section) => section.layouts.some((layout) => layout.id === layoutId))) {
+    throw new Error(`Duplicate layout id: ${layoutId}`);
+  }
+}
+
+function assertAvailableArtworkId(
+  manifest: ArtbookContentManifest,
   artworkId: string,
 ): void {
-  const leftPages = layoutPages(book, sectionYear, leftLayoutId);
-  const newPages = layoutPages(book, sectionYear, newLayoutId);
-
-  if (leftPages.length !== 1 || leftPages[0].side !== "left") {
-    throw new Error("pair-right requires the selected layout to compile as a left page");
-  }
-  if (newPages.length !== 1 || newPages[0].side !== "right") {
-    throw new Error("pair-right requires the imported layout to compile as a right page");
-  }
-
-  const sharedAnchor = book.anchors.find(
-    (anchor) =>
-      anchor.leftPageId === leftPages[0].id &&
-      anchor.rightPageId === newPages[0].id &&
-      anchor.layoutIds.includes(leftLayoutId) &&
-      anchor.layoutIds.includes(newLayoutId),
-  );
-  if (!sharedAnchor || book.artworkToAnchorId[artworkId] !== sharedAnchor.id) {
-    throw new Error("pair-right layouts must share one visible canonical spread");
+  if (manifest.artworks.some((artwork) => artwork.id === artworkId)) {
+    throw new Error(`Duplicate artwork id: ${artworkId}`);
   }
 }
 
-function makeImportedLayout(input: ArtworkImportInput): BookLayoutEntry {
+function sequenceInsertionIndex(
+  layouts: readonly BookLayoutEntry[],
+  intent: SequenceIntent,
+): number {
+  switch (intent.kind) {
+    case "section-end":
+      return layouts.length;
+    case "before":
+    case "after": {
+      const targetIndex = layouts.findIndex((layout) => layout.id === intent.layoutId);
+      if (targetIndex === -1) {
+        throw new Error(`Target layout ${intent.layoutId} does not exist in this section`);
+      }
+      return intent.kind === "before" ? targetIndex : targetIndex + 1;
+    }
+  }
+}
+
+function layoutPages(book: CompiledBook, sectionYear: number, layoutId: string) {
+  return book.pages.filter(
+    (page) =>
+      page.ref.type === "layout" &&
+      page.ref.year === sectionYear &&
+      page.ref.layoutId === layoutId,
+  );
+}
+
+function assertArtworkImportLayout(layout: LayoutMode): void {
+  if (layout === "blank") {
+    throw new Error("Artwork imports cannot use blank; use insertBlankLayout for an empty page");
+  }
+  if (!["full", "single", "spread-full", "spread-margin"].includes(layout)) {
+    throw new Error(`Unsupported artwork import layout: ${layout}`);
+  }
+}
+
+function makeArtworkLayout(
+  layoutId: string,
+  layout: Exclude<LayoutMode, "blank">,
+  artworkId: string,
+): BookLayoutEntry {
   return {
-    id: input.layoutId,
-    layout: input.layout,
-    items: [
-      {
-        artworkId: input.artwork.id,
-        ...(input.layout === "blank" ? { placement: DEFAULT_BLANK_PLACEMENT } : {}),
-      },
-    ],
+    id: layoutId,
+    layout,
+    items: [{ artworkId }],
   };
+}
+
+function proposedArtworkManifest(
+  manifest: ArtbookContentManifest,
+  input: ArtworkImportInput,
+  insertionIndex: number,
+  alignmentBlankId?: string,
+): ArtbookContentManifest {
+  const proposed = cloneManifest(manifest);
+  const section = sectionFor(proposed, input.sectionYear);
+  const artwork: ManifestArtwork = {
+    ...structuredClone(input.artwork),
+    sectionYear: input.sectionYear,
+  };
+  const importedLayout = makeArtworkLayout(
+    input.layoutId,
+    input.layout as Exclude<LayoutMode, "blank">,
+    input.artwork.id,
+  );
+
+  proposed.artworks.push(artwork);
+  if (alignmentBlankId) {
+    section.layouts.splice(
+      insertionIndex,
+      0,
+      { id: alignmentBlankId, layout: "blank", items: [] },
+      importedLayout,
+    );
+  } else {
+    section.layouts.splice(insertionIndex, 0, importedLayout);
+  }
+  return proposed;
+}
+
+function assertCanonicalPair(
+  book: CompiledBook,
+  manifest: ArtbookContentManifest,
+  sectionYear: number,
+  siblingLayoutId: string,
+  newLayoutId: string,
+  newArtworkId: string,
+  siblingSide: "left" | "right",
+): void {
+  const siblingLayout = sectionFor(manifest, sectionYear).layouts.find(
+    (layout) => layout.id === siblingLayoutId,
+  );
+  if (!siblingLayout || !SINGLE_PAGE_LAYOUTS.has(siblingLayout.layout)) {
+    throw new Error("Pairing requires a full or single single-page sibling layout");
+  }
+
+  const siblingPages = layoutPages(book, sectionYear, siblingLayoutId);
+  const newPages = layoutPages(book, sectionYear, newLayoutId);
+  if (siblingPages.length !== 1 || siblingPages[0].side !== siblingSide) {
+    throw new Error(`Pairing requires the selected sibling to compile as a ${siblingSide} page`);
+  }
+  const newSide = siblingSide === "left" ? "right" : "left";
+  if (newPages.length !== 1 || newPages[0].side !== newSide) {
+    throw new Error(`Pairing requires the imported layout to compile as a ${newSide} page`);
+  }
+
+  const siblingArtworkId = siblingLayout.items[0]?.artworkId;
+  const sharedAnchor = book.anchors.find(
+    (anchor) =>
+      anchor.leftPageId === (siblingSide === "left" ? siblingPages[0].id : newPages[0].id) &&
+      anchor.rightPageId === (siblingSide === "left" ? newPages[0].id : siblingPages[0].id) &&
+      anchor.layoutIds.includes(siblingLayoutId) &&
+      anchor.layoutIds.includes(newLayoutId),
+  );
+  if (
+    !sharedAnchor ||
+    !siblingArtworkId ||
+    book.artworkToAnchorId[siblingArtworkId] !== sharedAnchor.id ||
+    book.artworkToAnchorId[newArtworkId] !== sharedAnchor.id
+  ) {
+    throw new Error("Pairing layouts must share one visible canonical spread");
+  }
+}
+
+function assertPairSiblingBaseline(
+  manifest: ArtbookContentManifest,
+  sectionYear: number,
+  intent: PairIntent,
+  baseline: CompiledBook,
+  importedLayout: LayoutMode,
+): void {
+  if (!SINGLE_PAGE_LAYOUTS.has(importedLayout)) {
+    throw new Error("Pairing imports require full or single artwork layout");
+  }
+
+  const sibling = sectionFor(manifest, sectionYear).layouts.find(
+    (layout) => layout.id === intent.siblingLayoutId,
+  );
+  if (!sibling) {
+    throw new Error(`Sibling layout ${intent.siblingLayoutId} does not exist in this section`);
+  }
+  if (!SINGLE_PAGE_LAYOUTS.has(sibling.layout)) {
+    throw new Error("Pairing requires a full or single single-page sibling layout");
+  }
+
+  const expectedSide = intent.kind === "right-of" ? "left" : "right";
+  const pages = layoutPages(baseline, sectionYear, intent.siblingLayoutId);
+  if (pages.length !== 1 || pages[0].side !== expectedSide) {
+    throw new Error(`Pairing requires the selected sibling to compile as a ${expectedSide} page`);
+  }
+}
+
+function applyPairImport(
+  manifest: ArtbookContentManifest,
+  input: ArtworkImportInput,
+  section: ArtbookContentManifest["years"][number],
+): ArtbookContentManifest {
+  const intent = input.intent as PairIntent;
+  const baseline = compileManifest(manifest);
+  assertPairSiblingBaseline(manifest, input.sectionYear, intent, baseline, input.layout);
+
+  const siblingIndex = section.layouts.findIndex(
+    (layout) => layout.id === intent.siblingLayoutId,
+  );
+  const insertionIndex = intent.kind === "right-of" ? siblingIndex + 1 : siblingIndex;
+  const siblingSide = intent.kind === "right-of" ? "left" : "right";
+
+  const noBlank = proposedArtworkManifest(manifest, input, insertionIndex);
+  try {
+    const compiled = compileManifest(noBlank);
+    assertCanonicalPair(
+      compiled,
+      noBlank,
+      input.sectionYear,
+      intent.siblingLayoutId,
+      input.layoutId,
+      input.artwork.id,
+      siblingSide,
+    );
+    return noBlank;
+  } catch (error) {
+    if (intent.kind === "right-of") {
+      throw error;
+    }
+  }
+
+  const alignmentBlankId = `${input.layoutId}-pair-align`;
+  assertAvailableLayoutId(manifest, alignmentBlankId);
+  const withBlank = proposedArtworkManifest(
+    manifest,
+    input,
+    insertionIndex,
+    alignmentBlankId,
+  );
+  try {
+    const compiled = compileManifest(withBlank);
+    assertCanonicalPair(
+      compiled,
+      withBlank,
+      input.sectionYear,
+      intent.siblingLayoutId,
+      input.layoutId,
+      input.artwork.id,
+      siblingSide,
+    );
+    return withBlank;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`left-of could not form a visible canonical spread: ${message}`);
+  }
 }
 
 export function applyArtworkImport(
   manifest: ArtbookContentManifest,
   input: ArtworkImportInput,
 ): ArtbookContentManifest {
-  assertIntentSection(input);
-  assertSupportedLayout(input.layout);
-  assertUniqueIds(manifest, input);
+  assertIntentSection(input.sectionYear, input.intent);
+  assertArtworkImportLayout(input.layout);
+  assertAvailableArtworkId(manifest, input.artwork.id);
+  assertAvailableLayoutId(manifest, input.layoutId);
+  const section = sectionFor(manifest, input.sectionYear);
 
-  const section = manifest.years.find((candidate) => candidate.year === input.sectionYear);
-  if (!section) {
-    throw new Error(`YearSection ${input.sectionYear} does not exist`);
+  if (input.intent.kind === "right-of" || input.intent.kind === "left-of") {
+    return applyPairImport(manifest, input, section);
   }
 
+  const insertionIndex = sequenceInsertionIndex(section.layouts, input.intent);
+  const proposed = proposedArtworkManifest(manifest, input, insertionIndex);
+  compileManifest(proposed);
+  return proposed;
+}
+
+export function insertBlankLayout(
+  manifest: ArtbookContentManifest,
+  input: BlankInsertInput,
+): ArtbookContentManifest {
+  assertIntentSection(input.sectionYear, input.intent);
+  if (input.intent.kind === "right-of" || input.intent.kind === "left-of") {
+    throw new Error("Blank insertion does not support pairing intent");
+  }
+  assertAvailableLayoutId(manifest, input.layoutId);
+  const section = sectionFor(manifest, input.sectionYear);
+  const insertionIndex = sequenceInsertionIndex(section.layouts, input.intent);
   const proposed = cloneManifest(manifest);
-  const proposedSection = proposed.years.find((candidate) => candidate.year === input.sectionYear)!;
-  const proposedArtwork: ManifestArtwork = {
-    ...structuredClone(input.artwork),
-    sectionYear: input.sectionYear,
-  };
-  const importedLayout = makeImportedLayout(input);
-  const intent = input.intent;
-
-  let insertionIndex: number;
-  switch (intent.kind) {
-    case "section-end":
-      insertionIndex = proposedSection.layouts.length;
-      break;
-    case "before":
-    case "after": {
-      const targetIndex = proposedSection.layouts.findIndex(
-        (layout) => layout.id === intent.layoutId,
-      );
-      if (targetIndex === -1) {
-        throw new Error(`Target layout ${intent.layoutId} does not exist in section ${input.sectionYear}`);
-      }
-      insertionIndex = intent.kind === "before" ? targetIndex : targetIndex + 1;
-      break;
-    }
-    case "pair-right": {
-      const leftIndex = proposedSection.layouts.findIndex(
-        (layout) => layout.id === intent.leftLayoutId,
-      );
-      if (leftIndex === -1) {
-        throw new Error(
-          `Selected left layout ${intent.leftLayoutId} does not exist in section ${input.sectionYear}`,
-        );
-      }
-      insertionIndex = leftIndex + 1;
-      break;
-    }
-  }
-
-  proposed.artworks.push(proposedArtwork);
-  proposedSection.layouts.splice(insertionIndex, 0, importedLayout);
-  const compiled = compileManifest(proposed);
-
-  if (intent.kind === "pair-right") {
-    assertCanonicalPairRight(
-      compiled,
-      input.sectionYear,
-      intent.leftLayoutId,
-      input.layoutId,
-      input.artwork.id,
-    );
-  }
-
+  const proposedSection = sectionFor(proposed, input.sectionYear);
+  proposedSection.layouts.splice(insertionIndex, 0, {
+    id: input.layoutId,
+    layout: "blank",
+    items: [],
+  });
+  compileManifest(proposed);
   return proposed;
 }
 
@@ -182,11 +340,12 @@ export function reorderLayout(
   manifest: ArtbookContentManifest,
   input: { sectionYear: number; layoutId: string; targetIndex: number },
 ): ArtbookContentManifest {
-  const section = manifest.years.find((candidate) => candidate.year === input.sectionYear);
-  if (!section) {
-    throw new Error(`YearSection ${input.sectionYear} does not exist`);
-  }
-  if (!Number.isInteger(input.targetIndex) || input.targetIndex < 0 || input.targetIndex >= section.layouts.length) {
+  const section = sectionFor(manifest, input.sectionYear);
+  if (
+    !Number.isInteger(input.targetIndex) ||
+    input.targetIndex < 0 ||
+    input.targetIndex >= section.layouts.length
+  ) {
     throw new Error(`Invalid target index ${input.targetIndex} for section ${input.sectionYear}`);
   }
   const currentIndex = section.layouts.findIndex((layout) => layout.id === input.layoutId);
@@ -195,7 +354,7 @@ export function reorderLayout(
   }
 
   const proposed = cloneManifest(manifest);
-  const proposedSection = proposed.years.find((candidate) => candidate.year === input.sectionYear)!;
+  const proposedSection = sectionFor(proposed, input.sectionYear);
   const [layout] = proposedSection.layouts.splice(currentIndex, 1);
   proposedSection.layouts.splice(input.targetIndex, 0, layout);
   compileManifest(proposed);

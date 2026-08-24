@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compileCanonicalBook } from "../../src/book/bookCompiler";
+import type { BookLayoutEntry, BookLayoutItem } from "../../src/book/bookModel";
 import {
   ARTBOOK_CONTENT_MANIFEST,
   materializeArtbookContent,
@@ -9,6 +10,7 @@ import {
 } from "../../src/content/artbookContent";
 import {
   applyArtworkImport,
+  insertBlankLayout,
   reorderLayout,
   type LayoutMode,
 } from "./mutations";
@@ -65,6 +67,15 @@ function importInput(
   };
 }
 
+function pageForLayout(
+  manifest: ArtbookContentManifest,
+  layoutId: string,
+) {
+  return compileManifest(manifest).pages.find(
+    (page) => page.ref.type === "layout" && page.ref.layoutId === layoutId,
+  );
+}
+
 test("inserts imports before, after, and at the end of a YearSection", () => {
   const source = manifestWithLayouts([
     { id: "existing-layout", layout: "full", artworkId: "existing" },
@@ -106,8 +117,8 @@ test("inserts imports before, after, and at the end of a YearSection", () => {
   ]);
 });
 
-test("creates every supported import layout and validates the compiled result", () => {
-  const cases: LayoutMode[] = ["full", "single", "spread-full", "spread-margin", "blank"];
+test("creates every supported artwork import layout and validates the compiled result", () => {
+  const cases: LayoutMode[] = ["full", "single", "spread-full", "spread-margin"];
 
   for (const layout of cases) {
     const result = applyArtworkImport(
@@ -120,32 +131,65 @@ test("creates every supported import layout and validates the compiled result", 
     assert.equal(created.layout, layout);
     assert.equal(created.items.length, 1);
     assert.doesNotThrow(() => compileManifest(result));
-    if (layout === "blank") {
-      assert.deepEqual(created.items[0].placement, {
-        x: 0.36,
-        y: 0.36,
-        width: 0.28,
-        height: 0.28,
-        fit: "contain",
-      });
-    }
   }
 });
 
-test("pair-right verifies canonical left/right pages and one visible anchor", () => {
+test("insertBlankLayout creates a true empty blank page", () => {
+  const source = manifestWithLayouts([
+    { id: "existing-layout", layout: "full", artworkId: "existing" },
+  ]);
+  const result = insertBlankLayout(source, {
+    sectionYear: 2023,
+    layoutId: "standalone-blank",
+    intent: { kind: "section-end", sectionYear: 2023 },
+  });
+  const created = result.years[0].layouts.at(-1)!;
+
+  assert.equal(created.layout, "blank");
+  assert.deepEqual(created.items, []);
+  assert.doesNotThrow(() => compileManifest(result));
+  assert.deepEqual(source.years[0].layouts.map((layout) => layout.id), ["existing-layout"]);
+});
+
+test("applyArtworkImport rejects blank as an artwork layout", () => {
+  const source = manifestWithLayouts([
+    { id: "existing-layout", layout: "full", artworkId: "existing" },
+  ]);
+  const snapshot = structuredClone(source);
+
+  assert.throws(
+    () =>
+      applyArtworkImport(
+        source,
+        importInput("not-a-blank", "blank", { kind: "section-end", sectionYear: 2023 }),
+      ),
+    /blank.*empty|artwork.*layout|unsupported/i,
+  );
+  assert.deepEqual(source, snapshot);
+});
+
+test("right-of verifies canonical left/right pages and one visible anchor", () => {
   const source = manifestWithLayouts([
     { id: "left-layout", layout: "full", artworkId: "left" },
   ]);
+  const baselinePage = pageForLayout(source, "left-layout");
+  assert.ok(baselinePage);
+  assert.equal(baselinePage.side, "left");
+
   const result = applyArtworkImport(
     source,
     {
       ...importInput("right", "full", {
-        kind: "pair-right",
-        leftLayoutId: "left-layout",
+        kind: "right-of",
+        siblingLayoutId: "left-layout",
         sectionYear: 2023,
       }),
     },
   );
+  assert.deepEqual(result.years[0].layouts.map((layout) => layout.id), [
+    "left-layout",
+    "right-layout",
+  ]);
   const book = compileManifest(result);
   const leftPage = book.pages.find(
     (page) => page.ref.type === "layout" && page.ref.layoutId === "left-layout",
@@ -170,43 +214,163 @@ test("pair-right verifies canonical left/right pages and one visible anchor", ()
   assert.equal(book.artworkToAnchorId.right, sharedAnchor.id);
 });
 
-test("pair-right rejects a selected layout that is not actually on the left", () => {
+test("right-of rejects a selected layout that is not actually on the left", () => {
   const source = manifestWithLayouts([
     { id: "first-layout", layout: "full", artworkId: "first" },
     { id: "selected-layout", layout: "full", artworkId: "selected" },
   ]);
+  const baselinePage = pageForLayout(source, "selected-layout");
+  assert.ok(baselinePage);
+  assert.equal(baselinePage.side, "right");
   const snapshot = structuredClone(source);
 
   assert.throws(
     () =>
       applyArtworkImport(source, {
         ...importInput("right", "full", {
-          kind: "pair-right",
-          leftLayoutId: "selected-layout",
+          kind: "right-of",
+          siblingLayoutId: "selected-layout",
           sectionYear: 2023,
         }),
       }),
-    /left page|visible spread|pair-right/i,
+    /left page|visible spread|right-of/i,
   );
   assert.deepEqual(source, snapshot);
 });
 
-test("pair-right rejects layouts that cannot form one visible spread", () => {
+test("left-of inserts one explicit alignment blank when parity requires it", () => {
+  const source = manifestWithLayouts([
+    { id: "first-layout", layout: "full", artworkId: "first" },
+    { id: "right-layout", layout: "full", artworkId: "right" },
+  ]);
+  const baselinePage = pageForLayout(source, "right-layout");
+  assert.ok(baselinePage);
+  assert.equal(baselinePage.side, "right");
+
+  const result = applyArtworkImport(
+    source,
+    importInput("left", "full", {
+      kind: "left-of",
+      siblingLayoutId: "right-layout",
+      sectionYear: 2023,
+    }),
+  );
+  assert.deepEqual(result.years[0].layouts.map((layout) => layout.id), [
+    "first-layout",
+    "left-layout-pair-align",
+    "left-layout",
+    "right-layout",
+  ]);
+  const alignmentBlank = result.years[0].layouts[1];
+  assert.equal(alignmentBlank.layout, "blank");
+  assert.deepEqual(alignmentBlank.items, []);
+
+  const book = compileManifest(result);
+  const newPage = book.pages.find(
+    (page) => page.ref.type === "layout" && page.ref.layoutId === "left-layout",
+  );
+  const selectedPage = book.pages.find(
+    (page) => page.ref.type === "layout" && page.ref.layoutId === "right-layout",
+  );
+  assert.ok(newPage);
+  assert.ok(selectedPage);
+  assert.equal(newPage.side, "left");
+  assert.equal(selectedPage.side, "right");
+  assert.ok(
+    book.anchors.some(
+      (anchor) =>
+        anchor.leftPageId === newPage.id &&
+        anchor.rightPageId === selectedPage.id &&
+        anchor.layoutIds.includes("left-layout") &&
+        anchor.layoutIds.includes("right-layout"),
+    ),
+  );
+});
+
+test("left-of rejects a selected layout that is not actually on the right", () => {
   const source = manifestWithLayouts([
     { id: "left-layout", layout: "full", artworkId: "left" },
+  ]);
+  const baselinePage = pageForLayout(source, "left-layout");
+  assert.ok(baselinePage);
+  assert.equal(baselinePage.side, "left");
+  const snapshot = structuredClone(source);
+
+  assert.throws(
+    () =>
+      applyArtworkImport(
+        source,
+        importInput("new-left", "full", {
+          kind: "left-of",
+          siblingLayoutId: "left-layout",
+          sectionYear: 2023,
+        }),
+      ),
+    /right page|visible spread|left-of/i,
+  );
+  assert.deepEqual(source, snapshot);
+});
+
+test("pairing rejects spread and complex layouts as single-page siblings", () => {
+  const cases: Array<{ layout: BookLayoutEntry["layout"]; items: BookLayoutItem[] }> = [
+    { layout: "spread-full", items: [{ artworkId: "sibling" }] },
+    { layout: "spread-margin", items: [{ artworkId: "sibling" }] },
+    {
+      layout: "feature-pair",
+      items: [
+        { artworkId: "sibling", placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain" } },
+        { artworkId: "detail", placement: { x: 0.5, y: 0.5, width: 0.3, height: 0.3, fit: "contain" } },
+      ],
+    },
+    {
+      layout: "collage",
+      items: [
+        { artworkId: "sibling", placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain", rotationDeg: -1 } },
+        { artworkId: "detail", placement: { x: 0.5, y: 0.5, width: 0.3, height: 0.3, fit: "contain", rotationDeg: 1 } },
+      ],
+    },
+  ];
+
+  for (const { layout, items } of cases) {
+    const source: ArtbookContentManifest = {
+      artworks: [...new Set(items.map((item) => item.artworkId))].map((id) => artwork(id)),
+      years: [{ year: 2023, layouts: [{ id: "sibling-layout", layout, items }] }],
+    };
+    const snapshot = structuredClone(source);
+
+    assert.throws(
+      () =>
+        applyArtworkImport(source, {
+          ...importInput("new", "full", {
+            kind: "right-of",
+            siblingLayoutId: "sibling-layout",
+            sectionYear: 2023,
+          }),
+        }),
+      /single-page|pairing|right-of|unsupported/i,
+    );
+    assert.deepEqual(source, snapshot);
+  }
+});
+
+test("pair alignment blank id collisions are rejected without renaming", () => {
+  const source = manifestWithLayouts([
+    { id: "first-layout", layout: "full", artworkId: "first" },
+    { id: "right-layout", layout: "full", artworkId: "right" },
+    { id: "new-layout-pair-align", layout: "blank" },
   ]);
   const snapshot = structuredClone(source);
 
   assert.throws(
     () =>
       applyArtworkImport(source, {
-        ...importInput("spread", "spread-full", {
-          kind: "pair-right",
-          leftLayoutId: "left-layout",
+        ...importInput("new", "full", {
+          kind: "left-of",
+          siblingLayoutId: "right-layout",
           sectionYear: 2023,
         }),
       }),
-    /single|right page|visible spread|pair-right/i,
+    /collision|pair-align|duplicate layout/i,
   );
   assert.deepEqual(source, snapshot);
 });
@@ -240,7 +404,7 @@ test("reordering feature-pair and collage moves complete layouts without changin
     const originalLayout = source.years.find((section) => section.year === 2020)!.layouts.find(
       (layout) => layout.id === layoutId,
     )!;
-    const originalItems = structuredClone(originalLayout.items);
+    const originalLayoutSnapshot = structuredClone(originalLayout);
     const result = reorderLayout(source, {
       sectionYear: 2020,
       layoutId,
@@ -250,7 +414,7 @@ test("reordering feature-pair and collage moves complete layouts without changin
       (layout) => layout.id === layoutId,
     )!;
 
-    assert.deepEqual(reordered.items, originalItems);
+    assert.deepEqual(reordered, originalLayoutSnapshot);
     assert.doesNotThrow(() => compileManifest(result));
     assert.deepEqual(source, structuredClone(ARTBOOK_CONTENT_MANIFEST));
   }
