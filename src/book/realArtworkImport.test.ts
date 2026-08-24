@@ -20,7 +20,7 @@ test("2023-08-13 I AM ME is imported as the original full-spread artwork", () =>
     {
       id: "2023-08-13-i-am-me",
       title: "I AM ME !",
-      pageSrc: "/artworks/2023/2023-08-13-i-am-me.png",
+      pageSrc: "/artworks/2023/2023-08-13-i-am-me.webp",
       width: 2048,
       height: 1365,
       date: { year: 2023, month: 8, day: 13 },
@@ -39,7 +39,7 @@ test("2023-08-13 I AM ME is imported as the original full-spread artwork", () =>
   ]);
 
   assert.equal(
-    existsSync(new URL("../../public/artworks/2023/2023-08-13-i-am-me.png", import.meta.url)),
+    existsSync(new URL("../../public/artworks/2023/2023-08-13-i-am-me.webp", import.meta.url)),
     true,
   );
 });
