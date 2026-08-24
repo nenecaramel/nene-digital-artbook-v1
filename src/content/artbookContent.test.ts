@@ -332,3 +332,86 @@ test("manifest keeps truthful dates while preserving the 2023 visual section", (
   assert.deepEqual(materializedMe.date, { year: 2024, month: 5, day: 21 });
   assert.equal(materializedMe.sectionYear, 2023);
 });
+
+test("artwork sectionYear defaults to the artwork date year", () => {
+  const single = ARTBOOK_CONTENT_MANIFEST.artworks.find((artwork) => artwork.id === "2020-single");
+  assert.ok(single);
+  assert.equal(single.date.year, 2020);
+  assert.equal(single.sectionYear, undefined);
+
+  const materialized = materializeArtbookContent(ARTBOOK_CONTENT_MANIFEST);
+  const materializedSingle = materialized.artworks.find((artwork) => artwork.id === "2020-single");
+  assert.ok(materializedSingle);
+  assert.equal(materializedSingle.sectionYear, undefined);
+  assert.doesNotThrow(() => compileCanonicalBook(materialized));
+});
+
+test("wrong sectionYear is rejected without mutating the source manifest", () => {
+  const originalManifest = structuredClone(ARTBOOK_CONTENT_MANIFEST);
+  const mutatedManifest = structuredClone(ARTBOOK_CONTENT_MANIFEST);
+  const me = mutatedManifest.artworks.find((artwork) => artwork.id === "2024-05-21-me");
+  assert.ok(me);
+  me.sectionYear = 2022;
+
+  assert.throws(
+    () => compileCanonicalBook(materializeArtbookContent(mutatedManifest)),
+    /cross-year.*2022 != 2023/i,
+  );
+  assert.deepEqual(ARTBOOK_CONTENT_MANIFEST, originalManifest);
+});
+
+test("legacy feature-pair and collage placements remain fully preserved", () => {
+  const section = ARTBOOK_CONTENT_MANIFEST.years.find((year) => year.year === 2020);
+  assert.ok(section);
+
+  const featurePair = section.layouts.find((layout) => layout.id === "feature-pair");
+  assert.ok(featurePair);
+  assert.deepEqual(featurePair.items, [
+    {
+      artworkId: "2020-feature-main",
+      placement: { x: 0.08, y: 0.1, width: 0.58, height: 0.72, fit: "contain" },
+    },
+    {
+      artworkId: "2020-feature-small",
+      placement: { x: 0.7, y: 0.54, width: 0.22, height: 0.24, fit: "contain" },
+    },
+  ]);
+
+  const collage = section.layouts.find((layout) => layout.id === "collage");
+  assert.ok(collage);
+  assert.deepEqual(collage.items, [
+    {
+      artworkId: "2020-collage-a",
+      placement: {
+        x: 0.08,
+        y: 0.1,
+        width: 0.42,
+        height: 0.48,
+        rotationDeg: -1.2,
+        fit: "contain",
+      },
+    },
+    {
+      artworkId: "2020-collage-b",
+      placement: {
+        x: 0.5,
+        y: 0.2,
+        width: 0.38,
+        height: 0.34,
+        rotationDeg: 1.1,
+        fit: "contain",
+      },
+    },
+    {
+      artworkId: "2020-collage-c",
+      placement: {
+        x: 0.3,
+        y: 0.58,
+        width: 0.34,
+        height: 0.3,
+        rotationDeg: -0.6,
+        fit: "contain",
+      },
+    },
+  ]);
+});
