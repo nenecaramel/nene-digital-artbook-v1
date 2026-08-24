@@ -4,7 +4,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Server } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createEditorApiHandler, EDITOR_REQUEST_HEADERS, MAX_UPLOAD_BYTES } from "./editorPlugin";
 import { createArtbookServerConfig } from "../../scripts/editor";
 import { createEditorViteConfig } from "../../vite.editor.config";
@@ -244,6 +244,24 @@ function artworkSaveBody(token: string, overrides: Record<string, unknown> = {})
     intent: { kind: "section-end", sectionYear: 2023 },
     ...overrides,
   });
+}
+
+function fakeResponse(): { response: ServerResponse; state: { statusCode: number; body: string } } {
+  const state = { statusCode: 0, body: "" };
+  const response = {
+    headersSent: false,
+    setHeader() {},
+    end(body?: string | Uint8Array) {
+      state.body = body === undefined ? "" : Buffer.from(body).toString("utf8");
+    },
+    get statusCode() {
+      return state.statusCode;
+    },
+    set statusCode(value: number) {
+      state.statusCode = value;
+    },
+  } as unknown as ServerResponse;
+  return { response, state };
 }
 
 test("GET state returns the real preview URL and preserves complex layout data", async () => {
@@ -487,6 +505,71 @@ test("invalid Host is rejected with 403", async () => {
       const response = await requestApi(port, "/api/editor/state", { host: "evil.example" });
       assert.equal(response.status, 403);
       assert.equal(typeof jsonBody(response).error, "string");
+    } finally {
+      await stopApi(server);
+    }
+  });
+});
+
+test("unknown or missing remote addresses are rejected even with a localhost Host", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const handler = createEditorApiHandler({
+      repoRoot,
+      artbookPreviewUrl: "http://127.0.0.1:5173/",
+    });
+    for (const remoteAddress of ["203.0.113.10", "", undefined] as const) {
+      const request = {
+        method: "GET",
+        url: "/api/editor/state",
+        headers: { host: "127.0.0.1" },
+        socket: { remoteAddress },
+      } as unknown as IncomingMessage;
+      const captured = fakeResponse();
+      await handler(request, captured.response);
+      assert.equal(captured.state.statusCode, 403);
+      assert.deepEqual(JSON.parse(captured.state.body), {
+        error: "Editor API accepts loopback requests only",
+      });
+    }
+  });
+});
+
+test("missing reorder target returns 404 without changing the manifest", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/reorder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sectionYear: 2023, layoutId: "missing-layout", targetIndex: 0 }),
+      });
+      assert.equal(response.status, 404);
+      assert.equal(typeof jsonBody(response).error, "string");
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+    } finally {
+      await stopApi(server);
+    }
+  });
+});
+
+test("missing before target returns 404 without writing a manifest or final asset", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const analyzed = await analyze(port, PNG_1X1, "source.png", "image/png");
+      const response = await requestApi(port, "/api/editor/save", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: artworkSaveBody(analyzed.token, {
+          intent: { kind: "before", layoutId: "missing-layout", sectionYear: 2023 },
+        }),
+      });
+      assert.equal(response.status, 404);
+      assert.equal(typeof jsonBody(response).error, "string");
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+      await assert.rejects(stat(join(repoRoot, "public/artworks/2023/imported.png")));
     } finally {
       await stopApi(server);
     }

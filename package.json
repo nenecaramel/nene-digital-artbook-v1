@@ -8,7 +8,7 @@
     "editor": "tsx scripts/editor.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/*.test.ts src/**/*.test.ts",
+    "test": "tsx --test src/*.test.ts src/**/*.test.ts tools/editor/*.test.ts",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {

@@ -76,7 +76,6 @@ function headerValue(request: IncomingMessage, name: string): string | undefined
 
 function isLoopbackAddress(address: string | undefined): boolean {
   return (
-    address === undefined ||
     address === "127.0.0.1" ||
     address === "::1" ||
     address === "::ffff:127.0.0.1"
@@ -248,6 +247,9 @@ function mutationError(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
   if (/duplicate|already exists|collision/i.test(message)) {
     throw new EditorHttpError(409, message);
+  }
+  if (/does not exist|not found|missing target/i.test(message)) {
+    throw new EditorHttpError(404, message);
   }
   throw new EditorHttpError(400, message);
 }
