@@ -91,3 +91,12 @@
   right: 0;
   clip-path: inset(0);
 }
+
+/* PageFlip draws the bottom back-cover-inner with the flipping END leaf's soft
+   density for this one transition, which writes a 720px polygon clip onto the
+   otherwise 748px hard board. Keep that reveal behavior, but let the real
+   board's 28px fore-edge exist outside the temporary paper-width clip. */
+.book-frame--open-spread .book-page--back-cover-inner[style*="clip-path: polygon"] {
+  clip-path: inset(0 calc(var(--nene-hard-cover-overhang) * -1) 0 0) !important;
+  -webkit-clip-path: inset(0 calc(var(--nene-hard-cover-overhang) * -1) 0 0) !important;
+}
