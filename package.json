@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "editor": "tsx scripts/editor.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "tsx --test src/*.test.ts src/**/*.test.ts",
