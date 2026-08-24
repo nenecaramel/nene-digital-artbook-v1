@@ -7,21 +7,10 @@ import type {
 } from "./bookModel";
 import { resolveLayoutArtworkRects, sliceSpreadRectForPage } from "./layoutRenderer";
 import type { EnginePageDescriptor } from "./types";
-import {
-  ARTWORK_DETAIL_REQUEST_EVENT,
-  createDetailTapState,
-  registerDetailTap,
-} from "../ui/artworkDetailModel";
 
 type BookLookup = {
   artworkById: Map<string, Artwork>;
   layoutByKey: Map<string, BookLayoutEntry>;
-};
-
-type PointerStart = {
-  pointerId: number;
-  x: number;
-  y: number;
 };
 
 function buildLookup(input: CompileCanonicalBookInput): BookLookup {
@@ -84,75 +73,6 @@ function cropObjectPosition(artwork: Artwork): string {
   return `${centerX * 100}% ${centerY * 100}%`;
 }
 
-function requestArtworkDetail(surface: HTMLElement, artworkId: string): void {
-  const view = surface.ownerDocument.defaultView;
-  if (!view) return;
-  view.dispatchEvent(new view.CustomEvent(ARTWORK_DETAIL_REQUEST_EVENT, {
-    detail: { artworkId },
-  }));
-}
-
-function makeArtworkInteractive(
-  surface: HTMLElement,
-  placement: HTMLElement,
-  artwork: Artwork,
-): void {
-  placement.tabIndex = 0;
-  placement.setAttribute("role", "button");
-  placement.setAttribute("aria-label", "Open artwork detail");
-  placement.dataset.detailGesture = "double";
-
-  let pointerStart: PointerStart | null = null;
-  let tapState = createDetailTapState();
-
-  placement.addEventListener("dblclick", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    tapState = createDetailTapState();
-    requestArtworkDetail(surface, artwork.id);
-  });
-
-  placement.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "mouse") return;
-    pointerStart = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-    };
-  });
-
-  placement.addEventListener("pointerup", (event) => {
-    if (event.pointerType === "mouse" || !pointerStart || pointerStart.pointerId !== event.pointerId) return;
-
-    const distance = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
-    pointerStart = null;
-    if (distance > 8) {
-      tapState = createDetailTapState();
-      return;
-    }
-
-    const result = registerDetailTap(tapState, artwork.id, event.timeStamp);
-    tapState = result.state;
-    if (result.openArtworkId) {
-      event.preventDefault();
-      event.stopPropagation();
-      requestArtworkDetail(surface, result.openArtworkId);
-    }
-  });
-
-  placement.addEventListener("pointercancel", () => {
-    pointerStart = null;
-    tapState = createDetailTapState();
-  });
-
-  placement.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    event.stopPropagation();
-    requestArtworkDetail(surface, artwork.id);
-  });
-}
-
 function renderLayout(
   surface: HTMLElement,
   page: BookPage,
@@ -184,7 +104,6 @@ function renderLayout(
     placement.style.height = `${localRect.height * 100}%`;
     placement.style.transform = rect.rotationDeg === 0 ? "" : `rotate(${rect.rotationDeg}deg)`;
     placement.style.transformOrigin = "50% 50%";
-    makeArtworkInteractive(surface, placement, artwork);
 
     const image = surface.ownerDocument.createElement("img");
     image.className = "artwork-image";

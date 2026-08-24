@@ -7,7 +7,6 @@ function artwork(id: string, year: number): Artwork {
   return {
     id,
     pageSrc: `/art/${id}-page.webp`,
-    detailSrc: `/art/${id}-detail.webp`,
     width: 1200,
     height: 1600,
     date: { year },

@@ -14,7 +14,6 @@ export type NormalizedCrop = {
 export type Artwork = {
   id: string;
   pageSrc: string;
-  detailSrc: string;
   width: number;
   height: number;
   date: ArtworkDate;
