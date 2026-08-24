@@ -15,7 +15,6 @@ function fixtureArtwork(id: string, year: number, width = 1600, height = 1200): 
   return {
     id,
     pageSrc: placeholder,
-    detailSrc: placeholder,
     width,
     height,
     date: { year },
