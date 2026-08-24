@@ -6,6 +6,14 @@ import { BOOK_ASSEMBLY_FIXTURE } from "../book/bookAssemblyFixture";
 
 const css = readFileSync(new URL("../fiveFixes.css", import.meta.url), "utf8");
 const main = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
+const adapter = readFileSync(new URL("../book/pageFlipAdapter.ts", import.meta.url), "utf8");
+
+function ruleBody(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "s"));
+  assert.ok(match, `missing CSS rule: ${selector}`);
+  return match[1];
+}
 
 test("checkpoint is isolated in the final five-fix visual layer", () => {
   assert.match(main, /import "\.\/fiveFixes\.css";/);
@@ -49,12 +57,32 @@ test("#9 the final physical soft leaf is blank on both recto and verso", () => {
   assert.deepEqual(recto.ref, { type: "structural" });
 });
 
-test("#10 END keeps the real right paper stack and lets the widened back board cover it", () => {
+test("#10 keeps the real right stack but contains it under the hard board once inside back cover is revealed", () => {
   assert.doesNotMatch(css, /\.book-page--back-cover-inner \.page-surface::after/);
   assert.doesNotMatch(css, /\.paper-stack--right[\s\S]{0,300}width:\s*0/);
   assert.doesNotMatch(css, /\.paper-stack--right[\s\S]{0,300}opacity:\s*0\s*!important/);
-  assert.match(
-    css,
-    /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\) \.paper-stack--right\s*\{[^}]*opacity:\s*1/s,
+
+  const finalStackRule = ruleBody(
+    '.book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right',
   );
+  assert.match(finalStackRule, /opacity:\s*1/);
+  assert.match(finalStackRule, /right:\s*0/);
+  assert.match(finalStackRule, /clip-path:\s*inset\(0\)/);
+  assert.doesNotMatch(finalStackRule, /width:\s*0|box-shadow\s*:/);
+
+  assert.doesNotMatch(
+    css,
+    /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\)::after\s*\{[^}]*z-index/s,
+  );
+});
+
+test("#10 preserves the full END flipping leaf and extends only the bottom inside-back-cover polygon", () => {
+  assert.doesNotMatch(
+    css,
+    /\.book-frame--open-spread \.book-page--back-cover-inner\[style\*="clip-path: polygon"\][\s\S]*clip-path:\s*inset\([^}]*!important/,
+  );
+  assert.match(adapter, /applyTerminalBackCoverBottomClip/);
+  assert.match(adapter, /applyTerminalBackCoverBottomClip\(render\.bottomPage,\s*pageWidth\)/);
+  assert.doesNotMatch(adapter, /applyTerminalBackCoverBottomClip\(render\.flippingPage/);
+  assert.match(adapter, /element\.dataset\.role\s*!==\s*"back-cover-inner"/);
 });

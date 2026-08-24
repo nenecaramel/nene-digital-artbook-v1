@@ -1,6 +1,7 @@
 import * as pageFlipModule from "page-flip";
 import { buildPhysicalLeafFrameClip, type LeafClipRole } from "./physicalLeafClip";
 import { syncPhysicalTabFacesForFrame, type PhysicalTabFramePoint } from "./physicalTabFrameSync";
+import { buildTerminalBackCoverBottomClip } from "./terminalBackCoverClip";
 import type {
   AdapterFlipEvent,
   AdapterStateEvent,
@@ -112,6 +113,22 @@ function applyPhysicalLeafFrameClip(
   element.style.setProperty("-webkit-clip-path", clip);
 }
 
+function applyTerminalBackCoverBottomClip(
+  page: PhysicalLeafPage | null,
+  pageWidth: number,
+): void {
+  if (!page) return;
+  const element = page.getElement();
+  if (element.dataset.role !== "back-cover-inner") return;
+
+  const originalClip = element.style.clipPath;
+  const clip = buildTerminalBackCoverBottomClip(originalClip, pageWidth);
+  if (clip === originalClip) return;
+
+  element.style.clipPath = clip;
+  element.style.setProperty("-webkit-clip-path", clip);
+}
+
 function validRevealArea(
   calculation: PhysicalLeafCalculation | null,
 ): PhysicalTabFramePoint[] | null {
@@ -145,6 +162,11 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
     // white tab-shaped paper region before the fold reaches its anchor.
     applyPhysicalLeafFrameClip(render.flippingPage, "flipping", pageWidth);
     applyPhysicalLeafFrameClip(render.bottomPage, "bottom", pageWidth);
+
+    // #10 is independent of the tab handoff above. Preserve PageFlip's exact
+    // END moving-leaf polygon and extend only the bottom inside back cover with
+    // its physical fore-edge outside the 720px paper width.
+    applyTerminalBackCoverBottomClip(render.bottomPage, pageWidth);
   };
 }
 

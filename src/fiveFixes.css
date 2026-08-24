@@ -81,9 +81,13 @@
   left: 0;
 }
 
-/* #10 — the right PaperStack remains a real physical stack all the way to the
-   terminal hard cover. Override the older Task-9 hide rule; the widened 748px
-   back board is the layer that covers the exhausted paper edge. */
+/* #10 — keep the final real right PaperStack. Once the real inside back cover
+   participates in the turn, move the remaining stack thickness inward under
+   that hard board. Its existing shadow remains unchanged; clip the stack to
+   its own physical box so the shadow cannot leak back across the 720px paper
+   edge as a one-pixel white seam. */
 .book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
   opacity: 1;
+  right: 0;
+  clip-path: inset(0);
 }
