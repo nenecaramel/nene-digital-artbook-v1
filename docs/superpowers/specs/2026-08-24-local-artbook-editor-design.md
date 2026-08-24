@@ -34,7 +34,7 @@ Therefore the editor will introduce a machine-editable content manifest while pr
 
 ### 1. Editable content manifest
 
-Add a JSON content manifest, proposed path:
+The editable manifest path is fixed as:
 
 `src/content/artbookContent.json`
 
@@ -72,20 +72,27 @@ The existing `ME` record is migrated from its temporary fake `date: { year: 2023
 
 Use the existing Vite/React/TypeScript stack instead of adding a desktop shell or full web backend.
 
-Add a local editor Vite entry plus a small Node/Vite middleware layer with filesystem access. `npm run editor` starts the authoring environment and opens the editor in the browser.
+Add a Node launcher at `scripts/editor.ts` using Vite's programmatic server API. `npm run editor` runs that launcher.
 
-The editor server runs only on localhost and exposes local-only authoring endpoints. It never ships as part of the production artbook runtime.
+One command starts two local development servers:
 
-Recommended local endpoints:
+- the normal artbook Vite dev server, preferring port `5173` and allowing Vite to select the next free port if necessary;
+- the editor Vite server on port `5190` with `strictPort: true`.
+
+The launcher reads the actual resolved artbook URL from Vite and passes it to the editor UI, so the editor's “Open artbook preview” action always opens the server started in the same authoring session. The browser automatically opens the editor URL.
+
+The editor server binds to loopback only and exposes local-only authoring endpoints. It never ships as part of the production artbook runtime.
+
+The endpoint contract is fixed as:
 
 - `GET /api/editor/state` — read the current manifest and return a normalized editor view.
 - `POST /api/editor/analyze` — accept raw image bytes, preserve them in a local staging area, read true dimensions/format/byte size/SHA-256, and return a temporary upload token.
-- `POST /api/editor/save` — validate an import or ordering mutation, write the original staged bytes to `public/artworks/...`, and atomically update the manifest.
+- `POST /api/editor/save` — validate an import mutation, write the original staged bytes to `public/artworks/...`, and atomically update the manifest.
 - `POST /api/editor/reorder` — validate and persist an ordering/layout-only mutation without touching artwork bytes.
 
-Raw image upload should use `application/octet-stream` rather than multipart if practical, avoiding an unnecessary upload-parser dependency.
+Raw image upload uses `application/octet-stream`; filename and declared media type are sent in explicit request headers. This avoids a multipart parser dependency.
 
-Staging lives in a gitignored repository-local directory such as `.artbook-editor/staging/`.
+Staging path is fixed as `.artbook-editor/staging/`, and `.artbook-editor/` is gitignored.
 
 ### 4. Image analysis and byte preservation
 
@@ -111,9 +118,9 @@ Before changing the working tree, the server builds the proposed manifest in mem
 
 Only a valid compiled result may be written.
 
-Writes use temporary files plus rename where possible. If an asset write succeeds but manifest persistence fails, the server attempts rollback so a failed save does not leave an accidental referenced/unreferenced half-state.
+Writes use temporary files plus rename. For an import save, the server writes a pending asset and pending manifest, validates both, then moves them into place. Any failure triggers best-effort rollback to the prior manifest and removal of the pending/final new asset when it did not exist before the save.
 
-Filename collisions are never silently overwritten. The editor must surface the collision and require a different destination/id unless the user explicitly chooses a future replace flow. V1 does not need artwork replacement UI.
+Filename collisions are never silently overwritten. The editor surfaces the collision and requires a different destination/id. V1 does not include artwork replacement UI.
 
 ### 6. Editor UI
 
@@ -147,30 +154,30 @@ Supported authoring layouts in V1:
 - blank page (`blank`),
 - two adjacent single-page artworks forming one visible spread by sequence (left artwork + right artwork).
 
-`feature-pair` and `collage` are displayed but not freely edited in V1. Reordering an opaque complex layout moves the layout as one unit and must preserve all of its placements verbatim.
+`feature-pair` and `collage` are displayed but not freely edited in V1. Reordering an opaque complex layout moves the layout as one unit and preserves all of its placements verbatim.
 
 ### 7. Page-side behavior
 
-The editor should describe the resulting physical page side instead of asking the user to manually reason about canonical page numbers.
+The editor describes the resulting physical page side instead of asking the user to manually reason about canonical page numbers.
 
-For ordinary single-page imports it can offer intent such as:
+For ordinary single-page imports it offers these placement intents:
 
-- next available page,
-- left page of next spread,
-- right page paired with previous/selected left page,
-- insert before/after selected layout.
+- `after` — insert after a selected layout and accept the naturally compiled side;
+- `before` — insert before a selected layout and accept the naturally compiled side;
+- `left-of` — place the new single-page artwork on the left page of the same visible spread as a selected single-page right artwork;
+- `right-of` — place the new single-page artwork on the right page of the same visible spread as a selected single-page left artwork.
 
-The mutation layer translates that intent into ordinary layout/blank ordering and then uses `compileCanonicalBook` to verify the actual compiled side.
+`left-of` and `right-of` are validated against the compiled output. The save is rejected if the requested pairing does not compile to the requested sides. The mutation layer may insert an explicit `blank` layout only when necessary to satisfy the requested pair and only inside the same YearSection; that blank is visible in the editor sequence.
 
-It must not solve parity by changing PageFlip or navigation code.
+The editor never solves parity by changing PageFlip or navigation code.
 
 ### 8. Preview workflow
 
-`npm run editor` should be the only command required for authoring.
+`npm run editor` is the only command required for authoring.
 
-The authoring launcher may start both the normal Vite artbook dev server and the editor server, or reuse an already-running preview when possible. The editor provides an obvious “Open artbook preview” action.
+The launcher starts both the artbook and editor Vite servers and opens the editor. The editor shows the exact resolved artbook preview URL and provides an “Open artbook preview” button.
 
-Saving the manifest should trigger normal Vite file watching/HMR or page reload behavior; no custom book-runtime hot mutation is required.
+Saving `src/content/artbookContent.json` relies on ordinary Vite file watching/HMR or full module reload. No custom mutation is applied to the running PageFlip instance.
 
 The editor never claims a visual layout is accepted. Visual acceptance remains the user's decision in the actual artbook preview.
 
@@ -196,8 +203,8 @@ Errors are explicit and non-destructive:
 - duplicate artwork id/path → reject;
 - invalid real date/section year → reject;
 - compiler validation failure → reject with the compiler error;
-- requested left/right placement compiles to the wrong side → reject rather than silently insert unexpected blanks;
-- filesystem write failure → report exact path/operation and leave or restore the prior manifest;
+- requested left/right placement compiles to the wrong side → reject rather than silently accept an unexpected spread;
+- filesystem write failure → report exact path/operation and restore the prior manifest when possible;
 - unsupported complex-layout edit → disable the edit action rather than approximating it.
 
 ## Testing strategy
@@ -215,7 +222,8 @@ Tests cover:
 - `sectionYear` defaults to true `date.year`;
 - a real 2024 artwork may be assigned to section 2023 without falsifying `date`;
 - section validation still rejects artwork assigned to the wrong YearSection;
-- existing layouts retain their exact placement objects.
+- existing layouts retain their exact placement objects;
+- `ME` keeps its current compiled left-page placement after restoring its real 2024 date.
 
 ### Image import service
 
@@ -233,7 +241,7 @@ Tests run against temporary directories/manifests and cover:
 
 - insert before/after;
 - left/right paired spread behavior;
-- blank insertion when explicitly requested;
+- explicit/required blank insertion;
 - full/single/spread layout creation;
 - opaque complex-layout round trip;
 - invalid mutation leaves files unchanged.
