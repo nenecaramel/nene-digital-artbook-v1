@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { BOOK_ASSEMBLY_FIXTURE } from "./bookAssemblyFixture";
 
 test("2023-08-13 I AM ME is imported as the original full-spread artwork", () => {
@@ -20,7 +20,7 @@ test("2023-08-13 I AM ME is imported as the original full-spread artwork", () =>
     {
       id: "2023-08-13-i-am-me",
       title: "I AM ME !",
-      pageSrc: "/artworks/2023/2023-08-13-i-am-me.webp",
+      pageSrc: "/artworks/2023/2023-08-13-i-am-me.png",
       width: 2048,
       height: 1365,
       date: { year: 2023, month: 8, day: 13 },
@@ -38,8 +38,11 @@ test("2023-08-13 I AM ME is imported as the original full-spread artwork", () =>
     },
   ]);
 
+  const assetUrl = new URL("../../public/artworks/2023/2023-08-13-i-am-me.png", import.meta.url);
+  assert.equal(existsSync(assetUrl), true);
+  assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.equal(
     existsSync(new URL("../../public/artworks/2023/2023-08-13-i-am-me.webp", import.meta.url)),
-    true,
+    false,
   );
 });
