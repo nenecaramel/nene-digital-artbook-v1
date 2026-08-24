@@ -6,6 +6,7 @@ import { BOOK_ASSEMBLY_FIXTURE } from "../book/bookAssemblyFixture";
 
 const css = readFileSync(new URL("../fiveFixes.css", import.meta.url), "utf8");
 const main = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
+const pageFlipAdapter = readFileSync(new URL("../book/pageFlipAdapter.ts", import.meta.url), "utf8");
 
 function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -73,4 +74,12 @@ test("#10 keeps the real right stack but contains it under the hard board once i
     css,
     /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\)::after\s*\{[^}]*z-index/s,
   );
+});
+
+test("#10 extends the soft bottom-page reveal across the real 28px inside-back-cover overhang", () => {
+  assert.match(pageFlipAdapter, /buildTerminalBackCoverRevealClip/);
+  assert.match(pageFlipAdapter, /bottomPage/);
+  assert.match(pageFlipAdapter, /back-cover-inner/);
+  assert.match(pageFlipAdapter, /--nene-hard-cover-overhang/);
+  assert.match(pageFlipAdapter, /pageHeight/);
 });
