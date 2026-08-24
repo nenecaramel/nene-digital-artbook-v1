@@ -134,9 +134,10 @@ function validateInput(input: CompileCanonicalBookInput): void {
         if (artwork.hidden) {
           throw new Error(`Layout ${layout.id} references hidden artwork ${item.artworkId}`);
         }
-        if (artwork.date.year !== section.year) {
+        const assignedYear = artwork.sectionYear ?? artwork.date.year;
+        if (assignedYear !== section.year) {
           throw new Error(
-            `Layout ${layout.id} has cross-year artwork ${item.artworkId}: ${artwork.date.year} != ${section.year}`,
+            `Layout ${layout.id} has cross-year artwork ${item.artworkId}: ${assignedYear} != ${section.year}`,
           );
         }
         if (usedArtworkIds.has(item.artworkId)) {

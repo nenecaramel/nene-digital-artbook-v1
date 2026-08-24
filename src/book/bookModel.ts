@@ -18,6 +18,7 @@ export type Artwork = {
   width: number;
   height: number;
   date: ArtworkDate;
+  sectionYear?: number;
   medium?: string;
   hidden: boolean;
   crop?: NormalizedCrop;

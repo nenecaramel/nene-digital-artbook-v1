@@ -192,7 +192,7 @@ test("2023-06-24 如出一辙的女儿 is the full-spread artwork after Tomie", 
   assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 });
 
-test("2024-05-21 ME is stored in the 2023 fixture as the left page of Tomie's spread", () => {
+test("2024-05-21 ME keeps its truthful date while staying in the 2023 visual section", () => {
   const artwork = BOOK_ASSEMBLY_FIXTURE.artworks.find((item) => item.id === "2024-05-21-me");
   assert.ok(artwork);
 
@@ -204,6 +204,7 @@ test("2024-05-21 ME is stored in the 2023 fixture as the left page of Tomie's sp
       width: artwork.width,
       height: artwork.height,
       date: artwork.date,
+      sectionYear: artwork.sectionYear,
       hidden: artwork.hidden,
     },
     {
@@ -212,7 +213,8 @@ test("2024-05-21 ME is stored in the 2023 fixture as the left page of Tomie's sp
       pageSrc: "/artworks/2023/2024-05-21-me.png",
       width: 4057,
       height: 5409,
-      date: { year: 2023 },
+      date: { year: 2024, month: 5, day: 21 },
+      sectionYear: 2023,
       hidden: false,
     },
   );
