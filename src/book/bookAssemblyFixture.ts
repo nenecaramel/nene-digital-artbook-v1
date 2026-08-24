@@ -51,6 +51,15 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
       date: { year: 2023, month: 8, day: 12 },
       hidden: false,
     },
+    {
+      id: "2024-05-21-me",
+      title: "ME",
+      pageSrc: "/artworks/2023/2024-05-21-me.png",
+      width: 4057,
+      height: 5409,
+      date: { year: 2023 },
+      hidden: false,
+    },
   ],
   years: [
     {
@@ -139,9 +148,9 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
           items: [{ artworkId: "2023-08-13-i-am-me" }],
         },
         {
-          id: "2023-08-12-new-tomie-blank",
-          layout: "blank",
-          items: [],
+          id: "2024-05-21-me-full",
+          layout: "full",
+          items: [{ artworkId: "2024-05-21-me" }],
         },
         {
           id: "2023-08-12-new-tomie-full",

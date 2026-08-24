@@ -77,9 +77,9 @@ test("2023-08-12 new Tomie is the original full-page artwork after I AM ME", () 
   assert.ok(year);
   assert.deepEqual(year.layouts.slice(1), [
     {
-      id: "2023-08-12-new-tomie-blank",
-      layout: "blank",
-      items: [],
+      id: "2024-05-21-me-full",
+      layout: "full",
+      items: [{ artworkId: "2024-05-21-me" }],
     },
     {
       id: "2023-08-12-new-tomie-full",
@@ -94,13 +94,13 @@ test("2023-08-12 new Tomie is the original full-page artwork after I AM ME", () 
   );
   assert.ok(spreadRightIndex >= 0);
 
-  const blankPage = book.pages[spreadRightIndex + 1];
+  const mePage = book.pages[spreadRightIndex + 1];
   const fullPage = book.pages[spreadRightIndex + 2];
-  assert.equal(blankPage?.side, "left");
-  assert.deepEqual(blankPage?.ref, {
+  assert.equal(mePage?.side, "left");
+  assert.deepEqual(mePage?.ref, {
     type: "layout",
     year: 2023,
-    layoutId: "2023-08-12-new-tomie-blank",
+    layoutId: "2024-05-21-me-full",
     segment: "single",
   });
   assert.equal(fullPage?.side, "right");
@@ -112,6 +112,44 @@ test("2023-08-12 new Tomie is the original full-page artwork after I AM ME", () 
   });
 
   const assetUrl = new URL("../../public/artworks/2023/2023-08-12-new-tomie.png", import.meta.url);
+  assert.equal(existsSync(assetUrl), true);
+  assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+});
+
+test("2024-05-21 ME is stored in the 2023 fixture as the left page of Tomie's spread", () => {
+  const artwork = BOOK_ASSEMBLY_FIXTURE.artworks.find((item) => item.id === "2024-05-21-me");
+  assert.ok(artwork);
+
+  assert.deepEqual(
+    {
+      id: artwork.id,
+      title: (artwork as typeof artwork & { title?: string }).title,
+      pageSrc: artwork.pageSrc,
+      width: artwork.width,
+      height: artwork.height,
+      date: artwork.date,
+      hidden: artwork.hidden,
+    },
+    {
+      id: "2024-05-21-me",
+      title: "ME",
+      pageSrc: "/artworks/2023/2024-05-21-me.png",
+      width: 4057,
+      height: 5409,
+      date: { year: 2023 },
+      hidden: false,
+    },
+  );
+
+  assert.equal(BOOK_ASSEMBLY_FIXTURE.years.some((section) => section.year === 2024), false);
+
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  assert.equal(
+    book.artworkToAnchorId["2024-05-21-me"],
+    book.artworkToAnchorId["2023-08-12-new-tomie"],
+  );
+
+  const assetUrl = new URL("../../public/artworks/2023/2024-05-21-me.png", import.meta.url);
   assert.equal(existsSync(assetUrl), true);
   assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 });
