@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { BOOK_ASSEMBLY_FIXTURE } from "./bookAssemblyFixture";
+import { compileCanonicalBook } from "./bookCompiler";
 
 test("2023-08-13 I AM ME is imported as the original full-spread artwork", () => {
   const artwork = BOOK_ASSEMBLY_FIXTURE.artworks.find((item) => item.id === "2023-08-13-i-am-me");
@@ -30,13 +31,11 @@ test("2023-08-13 I AM ME is imported as the original full-spread artwork", () =>
 
   const year = BOOK_ASSEMBLY_FIXTURE.years.find((section) => section.year === 2023);
   assert.ok(year);
-  assert.deepEqual(year.layouts, [
-    {
-      id: "2023-08-13-i-am-me-spread",
-      layout: "spread-full",
-      items: [{ artworkId: "2023-08-13-i-am-me" }],
-    },
-  ]);
+  assert.deepEqual(year.layouts[0], {
+    id: "2023-08-13-i-am-me-spread",
+    layout: "spread-full",
+    items: [{ artworkId: "2023-08-13-i-am-me" }],
+  });
 
   const assetUrl = new URL("../../public/artworks/2023/2023-08-13-i-am-me.png", import.meta.url);
   assert.equal(existsSync(assetUrl), true);
@@ -45,4 +44,74 @@ test("2023-08-13 I AM ME is imported as the original full-spread artwork", () =>
     existsSync(new URL("../../public/artworks/2023/2023-08-13-i-am-me.webp", import.meta.url)),
     false,
   );
+});
+
+test("2023-08-12 new Tomie is the original full-page artwork after I AM ME", () => {
+  const artwork = BOOK_ASSEMBLY_FIXTURE.artworks.find((item) => item.id === "2023-08-12-new-tomie");
+  assert.ok(artwork);
+
+  assert.deepEqual(
+    {
+      id: artwork.id,
+      title: (artwork as typeof artwork & { title?: string }).title,
+      pageSrc: artwork.pageSrc,
+      width: artwork.width,
+      height: artwork.height,
+      date: artwork.date,
+      hidden: artwork.hidden,
+    },
+    {
+      id: "2023-08-12-new-tomie",
+      title: "新的富江诞生了",
+      pageSrc: "/artworks/2023/2023-08-12-new-tomie.png",
+      width: 1536,
+      height: 2048,
+      date: { year: 2023, month: 8, day: 12 },
+      hidden: false,
+    },
+  );
+
+  assert.equal("detailSrc" in artwork, false);
+
+  const year = BOOK_ASSEMBLY_FIXTURE.years.find((section) => section.year === 2023);
+  assert.ok(year);
+  assert.deepEqual(year.layouts.slice(1), [
+    {
+      id: "2023-08-12-new-tomie-blank",
+      layout: "blank",
+      items: [],
+    },
+    {
+      id: "2023-08-12-new-tomie-full",
+      layout: "full",
+      items: [{ artworkId: "2023-08-12-new-tomie" }],
+    },
+  ]);
+
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const spreadRightIndex = book.pages.findIndex(
+    (page) => page.id === "layout:2023:2023-08-13-i-am-me-spread:right",
+  );
+  assert.ok(spreadRightIndex >= 0);
+
+  const blankPage = book.pages[spreadRightIndex + 1];
+  const fullPage = book.pages[spreadRightIndex + 2];
+  assert.equal(blankPage?.side, "left");
+  assert.deepEqual(blankPage?.ref, {
+    type: "layout",
+    year: 2023,
+    layoutId: "2023-08-12-new-tomie-blank",
+    segment: "single",
+  });
+  assert.equal(fullPage?.side, "right");
+  assert.deepEqual(fullPage?.ref, {
+    type: "layout",
+    year: 2023,
+    layoutId: "2023-08-12-new-tomie-full",
+    segment: "single",
+  });
+
+  const assetUrl = new URL("../../public/artworks/2023/2023-08-12-new-tomie.png", import.meta.url);
+  assert.equal(existsSync(assetUrl), true);
+  assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 });

@@ -42,6 +42,15 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
       date: { year: 2023, month: 8, day: 13 },
       hidden: false,
     },
+    {
+      id: "2023-08-12-new-tomie",
+      title: "新的富江诞生了",
+      pageSrc: "/artworks/2023/2023-08-12-new-tomie.png",
+      width: 1536,
+      height: 2048,
+      date: { year: 2023, month: 8, day: 12 },
+      hidden: false,
+    },
   ],
   years: [
     {
@@ -128,6 +137,16 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
           id: "2023-08-13-i-am-me-spread",
           layout: "spread-full",
           items: [{ artworkId: "2023-08-13-i-am-me" }],
+        },
+        {
+          id: "2023-08-12-new-tomie-blank",
+          layout: "blank",
+          items: [],
+        },
+        {
+          id: "2023-08-12-new-tomie-full",
+          layout: "full",
+          items: [{ artworkId: "2023-08-12-new-tomie" }],
         },
       ],
     },
