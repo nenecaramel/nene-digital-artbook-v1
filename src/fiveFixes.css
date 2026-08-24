@@ -81,12 +81,13 @@
   left: 0;
 }
 
-/* #10 — keep the final real right PaperStack, but once the real inside back
-   cover participates in the turn, tuck the remaining stack thickness inward
-   under that hard board. The stack keeps its physical width and opacity; only
-   its outward offset is removed, so the exhausted ~1px paper edge cannot peek
-   through the board overhang as a white seam during the final soft-leaf turn. */
+/* #10 — keep the final real right PaperStack. Once the real inside back cover
+   participates in the turn, move the remaining stack thickness inward under
+   that hard board. Its existing shadow remains unchanged; clip the stack to
+   its own physical box so the shadow cannot leak back across the 720px paper
+   edge as a one-pixel white seam. */
 .book-frame--open-spread:has(.book-page--back-cover-inner[style*="display: block"]) .paper-stack--right {
   opacity: 1;
   right: 0;
+  clip-path: inset(0);
 }
