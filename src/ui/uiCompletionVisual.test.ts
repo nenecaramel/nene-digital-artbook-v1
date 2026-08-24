@@ -37,11 +37,9 @@ test("final book surfaces use quiet paper/kraft treatments without filtering art
   assert.doesNotMatch(renderer, /image\.style\.filter/);
 });
 
-test("speaker and Detail stay viewport UI while the book remains the only stage object", () => {
+test("speaker stays viewport UI while V1 has no Artwork Detail overlay", () => {
   assert.match(css, /\.speaker-control\s*\{[^}]*position:\s*fixed/s);
-  assert.match(css, /\.artwork-detail\s*\{[^}]*position:\s*fixed/s);
-  assert.match(css, /\.artwork-detail__image\s*\{[^}]*object-fit:\s*contain/s);
-  assert.match(css, /body\[data-artwork-detail-open="true"\] \.book-stage\s*\{[^}]*pointer-events:\s*none/s);
+  assert.doesNotMatch(css, /\.artwork-detail|data-artwork-detail-open/);
 });
 
 test("Task 9 explicitly closes the remaining book UI: cover, Index, year, stack, hint and reset shell", () => {
