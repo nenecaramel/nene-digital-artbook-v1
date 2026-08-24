@@ -52,6 +52,15 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
       hidden: false,
     },
     {
+      id: "2023-06-24-daughter",
+      title: "如出一辙的女儿",
+      pageSrc: "/artworks/2023/2023-06-24-daughter.png",
+      width: 5666,
+      height: 3807,
+      date: { year: 2023, month: 6, day: 24 },
+      hidden: false,
+    },
+    {
       id: "2024-05-21-me",
       title: "ME",
       pageSrc: "/artworks/2023/2024-05-21-me.png",
@@ -156,6 +165,11 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
           id: "2023-08-12-new-tomie-full",
           layout: "full",
           items: [{ artworkId: "2023-08-12-new-tomie" }],
+        },
+        {
+          id: "2023-06-24-daughter-spread",
+          layout: "spread-full",
+          items: [{ artworkId: "2023-06-24-daughter" }],
         },
       ],
     },
