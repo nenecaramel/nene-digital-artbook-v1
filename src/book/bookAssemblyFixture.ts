@@ -33,6 +33,15 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
     fixtureArtwork("2020-collage-b", 2020, 1600, 1200),
     fixtureArtwork("2020-collage-c", 2020, 1200, 1600),
     fixtureArtwork("2022-spread-margin", 2022, 2200, 1400),
+    {
+      id: "2023-08-13-i-am-me",
+      title: "I AM ME !",
+      pageSrc: "/artworks/2023/2023-08-13-i-am-me.png",
+      width: 2048,
+      height: 1365,
+      date: { year: 2023, month: 8, day: 13 },
+      hidden: false,
+    },
   ],
   years: [
     {
@@ -109,6 +118,16 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
           id: "end-leaf-guard",
           layout: "blank",
           items: [],
+        },
+      ],
+    },
+    {
+      year: 2023,
+      layouts: [
+        {
+          id: "2023-08-13-i-am-me-spread",
+          layout: "spread-full",
+          items: [{ artworkId: "2023-08-13-i-am-me" }],
         },
       ],
     },
