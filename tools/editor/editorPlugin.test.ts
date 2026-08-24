@@ -613,6 +613,7 @@ test("server configs reserve non-strict artbook 5173 and strict editor 5190", ()
   assert.equal(editorConfig.server?.port, 5190);
   assert.equal(editorConfig.server?.strictPort, true);
   assert.equal(editorConfig.server?.open, "/editor.html");
+  assert.equal((editorConfig as { configFile?: boolean }).configFile, false);
   assert.equal(
     (normalViteConfig.plugins ?? []).some((plugin) => plugin && "name" in plugin && plugin.name === "artbook-editor-api"),
     false,
