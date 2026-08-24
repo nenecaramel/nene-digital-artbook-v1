@@ -49,12 +49,16 @@ test("#9 the final physical soft leaf is blank on both recto and verso", () => {
   assert.deepEqual(recto.ref, { type: "structural" });
 });
 
-test("#10 END keeps the real right paper stack and lets the widened back board cover it", () => {
+test("#10 keeps the real right stack but tucks it under the hard board once inside back cover is revealed", () => {
   assert.doesNotMatch(css, /\.book-page--back-cover-inner \.page-surface::after/);
   assert.doesNotMatch(css, /\.paper-stack--right[\s\S]{0,300}width:\s*0/);
   assert.doesNotMatch(css, /\.paper-stack--right[\s\S]{0,300}opacity:\s*0\s*!important/);
   assert.match(
     css,
-    /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\) \.paper-stack--right\s*\{[^}]*opacity:\s*1/s,
+    /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\) \.paper-stack--right\s*\{[^}]*opacity:\s*1[^}]*right:\s*0/s,
+  );
+  assert.doesNotMatch(
+    css,
+    /\.book-frame--open-spread:has\(\.book-page--back-cover-inner\[style\*="display: block"\]\)::after\s*\{[^}]*z-index/s,
   );
 });
