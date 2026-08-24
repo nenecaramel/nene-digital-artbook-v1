@@ -63,9 +63,9 @@ test("2023-08-12 new Tomie is the original full-page artwork after I AM ME", () 
     {
       id: "2023-08-12-new-tomie",
       title: "新的富江诞生了",
-      pageSrc: "/artworks/2023/2023-08-12-new-tomie.png",
-      width: 3888,
-      height: 5184,
+      pageSrc: "/artworks/2023/2023-08-12-new-tomie.jpg",
+      width: 3671,
+      height: 4895,
       date: { year: 2023, month: 8, day: 12 },
       hidden: false,
     },
@@ -111,9 +111,9 @@ test("2023-08-12 new Tomie is the original full-page artwork after I AM ME", () 
     segment: "single",
   });
 
-  const assetUrl = new URL("../../public/artworks/2023/2023-08-12-new-tomie.png", import.meta.url);
+  const assetUrl = new URL("../../public/artworks/2023/2023-08-12-new-tomie.jpg", import.meta.url);
   assert.equal(existsSync(assetUrl), true);
-  assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual([...readFileSync(assetUrl).subarray(0, 8)], [255, 216, 255, 225, 0, 236, 69, 120]);
 });
 
 test("2024-05-21 ME is stored in the 2023 fixture as the left page of Tomie's spread", () => {

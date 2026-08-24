@@ -45,9 +45,9 @@ export const BOOK_ASSEMBLY_FIXTURE: CompileCanonicalBookInput = {
     {
       id: "2023-08-12-new-tomie",
       title: "新的富江诞生了",
-      pageSrc: "/artworks/2023/2023-08-12-new-tomie.png",
-      width: 3888,
-      height: 5184,
+      pageSrc: "/artworks/2023/2023-08-12-new-tomie.jpg",
+      width: 3671,
+      height: 4895,
       date: { year: 2023, month: 8, day: 12 },
       hidden: false,
     },
