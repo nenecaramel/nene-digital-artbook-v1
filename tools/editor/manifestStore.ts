@@ -7,7 +7,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { compileCanonicalBook } from "../../src/book/bookCompiler";
 import {
   materializeArtbookContent,
@@ -35,7 +35,12 @@ type ManifestStore = {
 
 function isWithin(root: string, candidate: string): boolean {
   const relativePath = relative(root, candidate);
-  return relativePath !== "" && relativePath !== ".." && !relativePath.startsWith(".." + "/") && !isAbsolute(relativePath);
+  return (
+    relativePath !== "" &&
+    relativePath !== ".." &&
+    !relativePath.startsWith(`..${sep}`) &&
+    !isAbsolute(relativePath)
+  );
 }
 
 function sha256(bytes: Uint8Array): string {

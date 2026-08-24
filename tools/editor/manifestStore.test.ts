@@ -170,6 +170,24 @@ test("absolute, parent, and escaped destination paths reject before writing", as
   });
 });
 
+test("rejects a parent escape written with the current platform separator", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const staged = await store.stageImage("source.png", PNG_1X1);
+    const parentEscape = join("2023", "..", "..", "imported.png");
+
+    await assert.rejects(
+      store.saveImport({
+        staged,
+        destinationRelativePath: parentEscape,
+        nextManifest: importedManifest(),
+      }),
+      /destination|path|artworks|relative/i,
+    );
+    assert.equal(await countFiles(join(repoRoot, "public/artworks")), 0);
+  });
+});
+
 test("writeManifest replaces the manifest through a completed atomic write", async () => {
   await withTempRepo(async (repoRoot) => {
     const store = createManifestStore(repoRoot);
