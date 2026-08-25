@@ -437,6 +437,9 @@ export function deleteExistingArtwork(
   ) {
     throw new Error(`Artwork ${input.artworkId} has an invalid asset path`);
   }
+  if (manifest.artworks.some((candidate, index) => index !== artworkIndex && candidate.pageSrc === artwork.pageSrc)) {
+    throw new Error("Artwork asset is shared by another artwork and cannot be deleted safely");
+  }
 
   const owners = manifest.years.flatMap((section, sectionIndex) =>
     section.layouts.flatMap((layout, layoutIndex) =>

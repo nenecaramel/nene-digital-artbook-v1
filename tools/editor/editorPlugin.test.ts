@@ -544,6 +544,46 @@ test("delete endpoint removes only the selected simple artwork, layout, and serv
   });
 });
 
+test("delete endpoint rejects a shared asset without changing the manifest or bytes", async () => {
+  const manifest = baseManifest();
+  manifest.artworks.push({
+    id: "shared-artwork",
+    title: "Shared artwork",
+    pageSrc: "/artworks/2023/existing.png",
+    width: 1,
+    height: 1,
+    date: { year: 2023 },
+    hidden: false,
+  });
+  manifest.years[0].layouts.push({
+    id: "shared-artwork-layout",
+    layout: "single",
+    items: [{ artworkId: "shared-artwork" }],
+  });
+
+  await withTempRepo(async (repoRoot) => {
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    await mkdir(join(repoRoot, "public/artworks/2023"), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const originalAsset = await readFile(sourcePath);
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ artworkId: "existing" }),
+      });
+      assert.equal(response.status, 400);
+      assert.match(String(jsonBody(response).error), /shared by another artwork|cannot be deleted safely/i);
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+      assert.deepEqual(await readFile(sourcePath), originalAsset);
+    } finally {
+      await stopApi(server);
+    }
+  }, manifest);
+});
+
 test("delete endpoint rejects missing assets and complex artworks without writing", async () => {
   await withTempRepo(async (repoRoot) => {
     const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));

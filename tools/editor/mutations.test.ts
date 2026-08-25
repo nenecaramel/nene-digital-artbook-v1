@@ -330,6 +330,21 @@ test("deleting the only artwork keeps its YearSection as an empty section", () =
   assert.doesNotThrow(() => compileManifest(result));
 });
 
+test("deletion rejects an artwork whose pageSrc is shared by another artwork", () => {
+  const source = manifestWithLayouts([
+    { id: "shared-owner-layout", layout: "full", artworkId: "shared-owner" },
+    { id: "other-layout", layout: "single", artworkId: "other" },
+  ]);
+  source.artworks.find((artwork) => artwork.id === "other")!.pageSrc = "/artworks/2023/shared-owner.png";
+  const snapshot = structuredClone(source);
+
+  assert.throws(
+    () => deleteExistingArtwork(source, { artworkId: "shared-owner" }),
+    /shared by another artwork|cannot be deleted safely/i,
+  );
+  assert.deepEqual(source, snapshot);
+});
+
 test("deletion rejects missing, zero-owned, multiply-owned, multi-item, complex, and invalid-path artworks immutably", () => {
   const cases: Array<{ name: string; manifest: ArtbookContentManifest; artworkId: string; error: RegExp }> = [
     {
@@ -346,10 +361,16 @@ test("deletion rejects missing, zero-owned, multiply-owned, multi-item, complex,
     },
     {
       name: "multiply-owned",
-      manifest: manifestWithLayouts([
-        { id: "first", layout: "full", artworkId: "duplicate" },
-        { id: "second", layout: "single", artworkId: "duplicate" },
-      ]),
+      manifest: {
+        artworks: [artwork("duplicate")],
+        years: [{
+          year: 2023,
+          layouts: [
+            { id: "first", layout: "full", items: [{ artworkId: "duplicate" }] },
+            { id: "second", layout: "single", items: [{ artworkId: "duplicate" }] },
+          ],
+        }],
+      },
       artworkId: "duplicate",
       error: /exactly one|multiple/i,
     },
