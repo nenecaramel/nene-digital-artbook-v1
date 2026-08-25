@@ -9,6 +9,8 @@ import {
   type ManifestArtwork,
 } from "../../src/content/artbookContent";
 import {
+  deleteExistingArtwork,
+  applyArtworkEdit,
   applyArtworkImport,
   insertBlankLayout,
   reorderLayout,
@@ -166,6 +168,260 @@ test("applyArtworkImport rejects blank as an artwork layout", () => {
     /blank.*empty|artwork.*layout|unsupported/i,
   );
   assert.deepEqual(source, snapshot);
+});
+
+test("edits a simple artwork immutably and preserves its stable id and layout unit", () => {
+  const source = manifestWithLayouts([
+    { id: "existing-layout", layout: "full", artworkId: "existing" },
+    { id: "tail-layout", layout: "single", artworkId: "tail" },
+  ]);
+  const snapshot = structuredClone(source);
+
+  const result = applyArtworkEdit(source, {
+    artworkId: "existing",
+    title: "Edited title",
+    date: { year: 2024, month: 5, day: 21 },
+    sectionYear: 2023,
+    pageSrc: "/artworks/2023/edited.jpg",
+    layout: "spread-margin",
+  });
+
+  assert.deepEqual(result.artworks.find((item) => item.id === "existing"), {
+    ...snapshot.artworks.find((item) => item.id === "existing"),
+    title: "Edited title",
+    date: { year: 2024, month: 5, day: 21 },
+    sectionYear: 2023,
+    pageSrc: "/artworks/2023/edited.jpg",
+  });
+  assert.equal(result.years[0].layouts[0].id, "existing-layout");
+  assert.equal(result.years[0].layouts[0].layout, "spread-margin");
+  assert.deepEqual(result.years[0].layouts[0].items, [{ artworkId: "existing" }]);
+  assert.deepEqual(source, snapshot);
+  assert.doesNotThrow(() => compileManifest(result));
+});
+
+test("moving an edited artwork across sections appends its layout without disturbing unrelated order", () => {
+  const source: ArtbookContentManifest = {
+    artworks: [artwork("first"), artwork("moving"), artwork("tail")],
+    years: [
+      {
+        year: 2023,
+        layouts: [
+          { id: "first-layout", layout: "full", items: [{ artworkId: "first" }] },
+          { id: "moving-layout", layout: "single", items: [{ artworkId: "moving" }] },
+          { id: "tail-layout", layout: "full", items: [{ artworkId: "tail" }] },
+        ],
+      },
+      {
+        year: 2025,
+        layouts: [{ id: "destination-layout", layout: "full", items: [{ artworkId: "destination" }] }],
+      },
+    ],
+  };
+  source.artworks.push(artwork("destination", 2025));
+  const snapshot = structuredClone(source);
+  const movingLayout = structuredClone(source.years[0].layouts[1]);
+
+  const result = applyArtworkEdit(source, {
+    artworkId: "moving",
+    title: "Moved",
+    date: { year: 2023, month: 8, day: 13 },
+    sectionYear: 2025,
+    pageSrc: "/artworks/2025/moving.png",
+    layout: "single",
+  });
+
+  assert.deepEqual(result.years[0].layouts.map((layout) => layout.id), ["first-layout", "tail-layout"]);
+  assert.deepEqual(result.years[1].layouts.map((layout) => layout.id), ["destination-layout", "moving-layout"]);
+  assert.deepEqual(result.years[1].layouts[1], movingLayout);
+  assert.equal(result.artworks.find((item) => item.id === "moving")?.sectionYear, 2025);
+  assert.deepEqual(source, snapshot);
+  assert.doesNotThrow(() => compileManifest(result));
+});
+
+test("editing artwork in a complex layout is rejected without mutation", () => {
+  const source: ArtbookContentManifest = {
+    artworks: [artwork("complex-main"), artwork("complex-small")],
+    years: [{
+      year: 2023,
+      layouts: [{
+        id: "complex-layout",
+        layout: "feature-pair",
+        items: [
+          { artworkId: "complex-main", placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.5, fit: "contain" } },
+          { artworkId: "complex-small", placement: { x: 0.6, y: 0.6, width: 0.2, height: 0.2, fit: "contain" } },
+        ],
+      }],
+    }],
+  };
+  const snapshot = structuredClone(source);
+
+  assert.throws(
+    () => applyArtworkEdit(source, {
+      artworkId: "complex-main",
+      title: "Do not edit",
+      date: { year: 2023 },
+      sectionYear: 2023,
+      pageSrc: "/artworks/2023/complex-main.png",
+      layout: "full",
+    }),
+    /complex|read-only|simple/i,
+  );
+  assert.deepEqual(source, snapshot);
+});
+
+test("editing rejects missing or multiply-owned artworks immutably", () => {
+  const missingSource = manifestWithLayouts([{ id: "existing-layout", layout: "full", artworkId: "existing" }]);
+  const missingSnapshot = structuredClone(missingSource);
+  assert.throws(
+    () => applyArtworkEdit(missingSource, {
+      artworkId: "missing",
+      date: { year: 2023 },
+      sectionYear: 2023,
+      pageSrc: "/artworks/2023/missing.png",
+      layout: "full",
+    }),
+    /artwork.*exist|missing/i,
+  );
+  assert.deepEqual(missingSource, missingSnapshot);
+
+  const duplicateSource = manifestWithLayouts([
+    { id: "first-layout", layout: "full", artworkId: "existing" },
+    { id: "second-layout", layout: "single", artworkId: "existing" },
+  ]);
+  const duplicateSnapshot = structuredClone(duplicateSource);
+  assert.throws(
+    () => applyArtworkEdit(duplicateSource, {
+      artworkId: "existing",
+      date: { year: 2023 },
+      sectionYear: 2023,
+      pageSrc: "/artworks/2023/existing.png",
+      layout: "full",
+    }),
+    /one|multiple|owner/i,
+  );
+  assert.deepEqual(duplicateSource, duplicateSnapshot);
+});
+
+test("deletes a simple artwork and only its owning layout while preserving neighboring blanks", () => {
+  const source = manifestWithLayouts([
+    { id: "delete-layout", layout: "spread-full", artworkId: "delete-me" },
+    { id: "neighbor-blank", layout: "blank" },
+    { id: "keep-layout", layout: "single", artworkId: "keep-me" },
+  ]);
+  const snapshot = structuredClone(source);
+
+  const result = deleteExistingArtwork(source, { artworkId: "delete-me" });
+
+  assert.deepEqual(result.artworks.map((artwork) => artwork.id), ["keep-me"]);
+  assert.deepEqual(result.years[0].layouts.map((layout) => layout.id), ["neighbor-blank", "keep-layout"]);
+  assert.equal(result.years[0].layouts[0].layout, "blank");
+  assert.deepEqual(source, snapshot);
+  assert.doesNotThrow(() => compileManifest(result));
+});
+
+test("deleting the only artwork keeps its YearSection as an empty section", () => {
+  const source = manifestWithLayouts([{ id: "only-layout", layout: "full", artworkId: "only" }]);
+
+  const result = deleteExistingArtwork(source, { artworkId: "only" });
+
+  assert.deepEqual(result.artworks, []);
+  assert.deepEqual(result.years, [{ year: 2023, layouts: [] }]);
+  assert.doesNotThrow(() => compileManifest(result));
+});
+
+test("deletion rejects an artwork whose pageSrc is shared by another artwork", () => {
+  const source = manifestWithLayouts([
+    { id: "shared-owner-layout", layout: "full", artworkId: "shared-owner" },
+    { id: "other-layout", layout: "single", artworkId: "other" },
+  ]);
+  source.artworks.find((artwork) => artwork.id === "other")!.pageSrc = "/artworks/2023/shared-owner.png";
+  const snapshot = structuredClone(source);
+
+  assert.throws(
+    () => deleteExistingArtwork(source, { artworkId: "shared-owner" }),
+    /shared by another artwork|cannot be deleted safely/i,
+  );
+  assert.deepEqual(source, snapshot);
+});
+
+test("deletion rejects missing, zero-owned, multiply-owned, multi-item, complex, and invalid-path artworks immutably", () => {
+  const cases: Array<{ name: string; manifest: ArtbookContentManifest; artworkId: string; error: RegExp }> = [
+    {
+      name: "missing",
+      manifest: manifestWithLayouts([{ id: "layout", layout: "full", artworkId: "present" }]),
+      artworkId: "missing",
+      error: /does not exist/i,
+    },
+    {
+      name: "zero-owned",
+      manifest: { artworks: [artwork("orphan")], years: [{ year: 2023, layouts: [] }] },
+      artworkId: "orphan",
+      error: /owning layout/i,
+    },
+    {
+      name: "multiply-owned",
+      manifest: {
+        artworks: [artwork("duplicate")],
+        years: [{
+          year: 2023,
+          layouts: [
+            { id: "first", layout: "full", items: [{ artworkId: "duplicate" }] },
+            { id: "second", layout: "single", items: [{ artworkId: "duplicate" }] },
+          ],
+        }],
+      },
+      artworkId: "duplicate",
+      error: /exactly one|multiple/i,
+    },
+    {
+      name: "multi-item",
+      manifest: {
+        artworks: [artwork("multi-a"), artwork("multi-b")],
+        years: [{
+          year: 2023,
+          layouts: [{ id: "multi", layout: "feature-pair", items: [
+            { artworkId: "multi-a", placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain" } },
+            { artworkId: "multi-b", placement: { x: 0.5, y: 0.5, width: 0.4, height: 0.4, fit: "contain" } },
+          ] }],
+        }],
+      },
+      artworkId: "multi-a",
+      error: /complex|read-only|simple/i,
+    },
+    {
+      name: "complex",
+      manifest: {
+        artworks: [artwork("complex")],
+        years: [{ year: 2023, layouts: [{
+          id: "complex-layout",
+          layout: "collage",
+          items: [{ artworkId: "complex", placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain", rotationDeg: 0 } }],
+        }] }],
+      },
+      artworkId: "complex",
+      error: /complex|read-only|simple/i,
+    },
+  ];
+
+  for (const current of cases) {
+    const snapshot = structuredClone(current.manifest);
+    assert.throws(
+      () => deleteExistingArtwork(current.manifest, { artworkId: current.artworkId }),
+      current.error,
+      current.name,
+    );
+    assert.deepEqual(current.manifest, snapshot, current.name);
+  }
+
+  const invalidPath = manifestWithLayouts([{ id: "invalid-path-layout", layout: "full", artworkId: "invalid-path" }]);
+  invalidPath.artworks[0].pageSrc = "/tmp/invalid-path.png";
+  const invalidSnapshot = structuredClone(invalidPath);
+  assert.throws(
+    () => deleteExistingArtwork(invalidPath, { artworkId: "invalid-path" }),
+    /artworks|path|relative/i,
+  );
+  assert.deepEqual(invalidPath, invalidSnapshot);
 });
 
 test("right-of verifies canonical left/right pages and one visible anchor", () => {

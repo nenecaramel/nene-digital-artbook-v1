@@ -30,6 +30,24 @@ function fixtureState(): EditorState {
         date: { year: 2023, month: 8, day: 13 },
         hidden: false,
       },
+      {
+        id: "complex-main",
+        title: "Existing",
+        pageSrc: "/artworks/2023/complex-main.png",
+        width: 1000,
+        height: 1000,
+        date: { year: 2023 },
+        hidden: false,
+      },
+      {
+        id: "complex-small",
+        title: "Second",
+        pageSrc: "/artworks/2023/complex-small.png",
+        width: 800,
+        height: 800,
+        date: { year: 2023 },
+        hidden: false,
+      },
     ],
     years: [
       {
@@ -40,8 +58,8 @@ function fixtureState(): EditorState {
             id: "complex-layout",
             layout: "feature-pair",
             items: [
-              { artworkId: "existing", placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.6, fit: "contain" } },
-              { artworkId: "second", placement: { x: 0.6, y: 0.5, width: 0.3, height: 0.3, fit: "contain" } },
+              { artworkId: "complex-main", placement: { x: 0.1, y: 0.1, width: 0.5, height: 0.6, fit: "contain" } },
+              { artworkId: "complex-small", placement: { x: 0.6, y: 0.5, width: 0.3, height: 0.3, fit: "contain" } },
             ],
           },
           { id: "blank-layout", layout: "blank", items: [] },
@@ -51,7 +69,7 @@ function fixtureState(): EditorState {
       {
         year: 2022,
         layouts: [
-          { id: "2022-layout", layout: "full", items: [{ artworkId: "existing" }] },
+          { id: "2022-layout", layout: "blank", items: [] },
         ],
       },
     ],
@@ -64,6 +82,8 @@ function createApi(initialState = fixtureState()): {
   calls: {
     analyze: File[];
     saveArtwork: Record<string, unknown>[];
+    editArtwork: Record<string, unknown>[];
+    deleteArtwork: Record<string, unknown>[];
     saveBlank: Record<string, unknown>[];
     reorder: Record<string, unknown>[];
     fetchState: number;
@@ -78,10 +98,12 @@ function createApi(initialState = fixtureState()): {
   const calls: {
     analyze: File[];
     saveArtwork: Record<string, unknown>[];
+    editArtwork: Record<string, unknown>[];
+    deleteArtwork: Record<string, unknown>[];
     saveBlank: Record<string, unknown>[];
     reorder: Record<string, unknown>[];
     fetchState: number;
-  } = { analyze: [], saveArtwork: [], saveBlank: [], reorder: [], fetchState: 0 };
+  } = { analyze: [], saveArtwork: [], editArtwork: [], deleteArtwork: [], saveBlank: [], reorder: [], fetchState: 0 };
   let saveArtworkError: Error | undefined;
   let reorderError: Error | undefined;
   let reorderPending = false;
@@ -106,6 +128,33 @@ function createApi(initialState = fixtureState()): {
     async saveArtwork(input) {
       calls.saveArtwork.push(input as unknown as Record<string, unknown>);
       if (saveArtworkError) throw saveArtworkError;
+      return structuredClone(current);
+    },
+    async editArtwork(input) {
+      calls.editArtwork.push(input as unknown as Record<string, unknown>);
+      const next = structuredClone(current);
+      const artwork = next.artworks.find((item) => item.id === input.artworkId)!;
+      artwork.title = input.title;
+      artwork.date = structuredClone(input.date);
+      artwork.sectionYear = input.sectionYear;
+      for (const section of next.years) {
+        for (const layout of section.layouts) {
+          if (layout.items.some((item) => item.artworkId === input.artworkId)) {
+            layout.layout = input.layout;
+          }
+        }
+      }
+      current = next;
+      return structuredClone(current);
+    },
+    async deleteArtwork(input) {
+      calls.deleteArtwork.push(input as unknown as Record<string, unknown>);
+      const next = structuredClone(current);
+      next.artworks = next.artworks.filter((artwork) => artwork.id !== input.artworkId);
+      for (const section of next.years) {
+        section.layouts = section.layouts.filter((layout) => !layout.items.some((item) => item.artworkId === input.artworkId));
+      }
+      current = next;
       return structuredClone(current);
     },
     async saveBlank(input) {
@@ -354,6 +403,205 @@ test("artwork save sends only authoring fields and clears the staged form after 
     assert.equal(payload.analysis, undefined);
     assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='title']")?.value, "");
     assert.ok(urls.includes("revoke:blob:test-1"));
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("editing a simple artwork exposes no id editor and suggests a same-extension path for a section move", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "existing");
+    assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editArtworkId']"), null);
+    assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")?.value, "Existing");
+    assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editDestinationRelativePath']")?.value, "2023/existing.png");
+
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editSectionYear']")!, "2025");
+    assert.equal(
+      mounted.container.querySelector<HTMLElement>("[data-testid='edit-proposed-path']")?.textContent,
+      "Proposed destination: 2025/existing.png",
+    );
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Edited Existing");
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    assert.deepEqual(setup.calls.editArtwork[0], {
+      artworkId: "existing",
+      title: "Edited Existing",
+      date: { year: 2023, month: 6, day: 24 },
+      sectionYear: 2025,
+      destinationRelativePath: "2025/existing.png",
+      layout: "full",
+    });
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("initial edit selection reflects its existing non-full simple layout", async () => {
+  const state = fixtureState();
+  state.years[0].layouts[0].layout = "spread-full";
+  const setup = createApi(state);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    assert.equal(
+      mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value,
+      "spread-full",
+    );
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("successful non-full edit refresh preserves layout for a later metadata-only save", async () => {
+  const state = fixtureState();
+  state.years[0].layouts[0].layout = "spread-full";
+  const setup = createApi(state);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")!, "spread-margin");
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "First edit");
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
+
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Metadata only");
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    assert.equal(setup.calls.editArtwork.length, 2);
+    assert.equal(setup.calls.editArtwork[0].layout, "spread-margin");
+    assert.equal(setup.calls.editArtwork[1].layout, "spread-margin");
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("complex artwork selection is visibly read-only in the edit workflow", async () => {
+  const state = fixtureState();
+  state.artworks.push({
+    id: "complex-only",
+    title: "Complex only",
+    pageSrc: "/artworks/2023/complex-only.png",
+    width: 900,
+    height: 900,
+    date: { year: 2023 },
+    hidden: false,
+  });
+  state.years[0].layouts.push({
+    id: "complex-only-layout",
+    layout: "collage",
+    items: [{
+      artworkId: "complex-only",
+      placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain", rotationDeg: 0 },
+    }],
+  });
+  const setup = createApi(state);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "complex-only");
+    assert.match(mounted.container.querySelector<HTMLElement>("[data-testid='edit-readonly']")?.textContent ?? "", /read-only|complex/i);
+    assert.equal(mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")?.disabled, true);
+    assert.equal(setup.calls.editArtwork.length, 0);
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("delete requires explicit confirmation and cancel leaves the selected artwork unchanged", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='delete-artwork']")!.click();
+    });
+    const confirmation = mounted.container.querySelector<HTMLElement>("[data-testid='delete-confirmation']");
+    assert.match(confirmation?.textContent ?? "", /Existing|existing|2023\/existing\.png/);
+    assert.equal(setup.calls.deleteArtwork.length, 0);
+
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='cancel-delete-artwork']")!.click();
+    });
+    assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
+    assert.equal(setup.calls.deleteArtwork.length, 0);
+    assert.ok(mounted.container.querySelector("option[value='existing']"));
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("confirming delete refreshes state and removes only the selected artwork", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='delete-artwork']")!.click();
+    });
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='confirm-delete-artwork']")!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assert.deepEqual(setup.calls.deleteArtwork, [{ artworkId: "existing" }]);
+    assert.equal(mounted.container.querySelector("option[value='existing']"), null);
+    assert.equal(mounted.container.querySelector("[data-layout-id='existing-layout']"), null);
+    assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("complex artwork stays read-only and cannot open deletion confirmation", async () => {
+  const state = fixtureState();
+  state.artworks.push({
+    id: "complex-only",
+    title: "Complex only",
+    pageSrc: "/artworks/2023/complex-only.png",
+    width: 900,
+    height: 900,
+    date: { year: 2023 },
+    hidden: false,
+  });
+  state.years[0].layouts.push({
+    id: "complex-only-layout",
+    layout: "collage",
+    items: [{
+      artworkId: "complex-only",
+      placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain", rotationDeg: 0 },
+    }],
+  });
+  const setup = createApi(state);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "complex-only");
+    const deleteButton = mounted.container.querySelector<HTMLButtonElement>("button[data-testid='delete-artwork']")!;
+    assert.equal(deleteButton.disabled, true);
+    await act(async () => deleteButton.click());
+    assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
+    assert.equal(setup.calls.deleteArtwork.length, 0);
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("a manually edited destination is not silently replaced by section-year suggestion", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editDestinationRelativePath']")!, "custom/existing.png");
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editSectionYear']")!, "2025");
+    assert.equal(
+      mounted.container.querySelector<HTMLInputElement>("input[name='editDestinationRelativePath']")?.value,
+      "custom/existing.png",
+    );
   } finally {
     mounted.cleanup();
   }

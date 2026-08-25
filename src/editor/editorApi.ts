@@ -42,6 +42,19 @@ export type SaveBlankInput = {
   intent: Exclude<AuthoringIntent, { kind: "left-of" | "right-of" }>;
 };
 
+export type EditArtworkInput = {
+  artworkId: string;
+  title?: string;
+  date: { year: number; month?: number; day?: number };
+  sectionYear: number;
+  destinationRelativePath: string;
+  layout: ArtworkLayout;
+};
+
+export type DeleteArtworkInput = {
+  artworkId: string;
+};
+
 export type ReorderInput = {
   sectionYear: number;
   layoutId: string;
@@ -52,6 +65,8 @@ export type EditorApi = {
   fetchEditorState: () => Promise<EditorState>;
   analyzeArtwork: (file: File) => Promise<AnalyzeResult>;
   saveArtwork: (input: SaveArtworkInput) => Promise<EditorState>;
+  editArtwork: (input: EditArtworkInput) => Promise<EditorState>;
+  deleteArtwork: (input: DeleteArtworkInput) => Promise<EditorState>;
   saveBlank: (input: SaveBlankInput) => Promise<EditorState>;
   reorderArtwork: (input: ReorderInput) => Promise<EditorState>;
 };
@@ -99,6 +114,10 @@ export const editorApi: EditorApi = {
 
   saveArtwork: (input) => jsonRequest<EditorState>("/api/editor/save", input),
 
+  editArtwork: (input) => jsonRequest<EditorState>("/api/editor/edit", input),
+
+  deleteArtwork: (input) => jsonRequest<EditorState>("/api/editor/delete", input),
+
   saveBlank: (input) => jsonRequest<EditorState>("/api/editor/save", input),
 
   reorderArtwork: (input) => jsonRequest<EditorState>("/api/editor/reorder", input),
@@ -108,6 +127,8 @@ export const {
   fetchEditorState,
   analyzeArtwork,
   saveArtwork,
+  editArtwork,
+  deleteArtwork,
   saveBlank,
   reorderArtwork,
 } = editorApi;

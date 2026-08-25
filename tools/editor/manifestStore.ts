@@ -7,7 +7,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { compileCanonicalBook } from "../../src/book/bookCompiler";
 import {
   materializeArtbookContent,
@@ -28,6 +28,15 @@ type ManifestStore = {
   saveImport(args: {
     staged: StagedArtwork;
     destinationRelativePath: string;
+    nextManifest: ArtbookContentManifest;
+  }): Promise<void>;
+  saveEdit(args: {
+    sourceRelativePath: string;
+    destinationRelativePath: string;
+    nextManifest: ArtbookContentManifest;
+  }): Promise<void>;
+  deleteAsset(args: {
+    sourceRelativePath: string;
     nextManifest: ArtbookContentManifest;
   }): Promise<void>;
   writeManifest(nextManifest: ArtbookContentManifest): Promise<void>;
@@ -51,26 +60,34 @@ function validateManifest(nextManifest: ArtbookContentManifest): void {
   compileCanonicalBook(materializeArtbookContent(nextManifest));
 }
 
-function assertDestinationPath(artworkRoot: string, destinationRelativePath: string): string {
+function assertArtworkPath(
+  artworkRoot: string,
+  relativePath: string,
+  label: "Source" | "Destination",
+): string {
   if (
-    !destinationRelativePath ||
-    isAbsolute(destinationRelativePath) ||
-    destinationRelativePath.includes("\\") ||
-    destinationRelativePath.includes("\0")
+    !relativePath ||
+    isAbsolute(relativePath) ||
+    relativePath.includes("\\") ||
+    relativePath.includes("\0")
   ) {
-    throw new Error("Destination must be a relative path under public/artworks");
+    throw new Error(`${label} must be a relative path under public/artworks`);
   }
 
-  const segments = destinationRelativePath.split("/");
+  const segments = relativePath.split("/");
   if (segments.some((segment) => segment === ".." || segment === "." || segment === "")) {
-    throw new Error("Destination path contains an invalid segment");
+    throw new Error(`${label} path contains an invalid segment`);
   }
 
-  const destinationPath = resolve(artworkRoot, destinationRelativePath);
-  if (!isWithin(artworkRoot, destinationPath)) {
-    throw new Error("Destination path escapes public/artworks");
+  const resolvedPath = resolve(artworkRoot, relativePath);
+  if (!isWithin(artworkRoot, resolvedPath)) {
+    throw new Error(`${label} path escapes public/artworks`);
   }
-  return destinationPath;
+  return resolvedPath;
+}
+
+function assertDestinationPath(artworkRoot: string, destinationRelativePath: string): string {
+  return assertArtworkPath(artworkRoot, destinationRelativePath, "Destination");
 }
 
 function assertStagedPath(stagingRoot: string, staged: StagedArtwork): string {
@@ -99,10 +116,16 @@ async function exists(path: string): Promise<boolean> {
 export function createManifestStore(repoRoot: string): ManifestStore {
   const root = resolve(repoRoot);
   const stagingRoot = resolve(root, ".artbook-editor/staging");
+  const rollbackRoot = resolve(root, ".artbook-editor/rollback");
   const artworkRoot = resolve(root, "public/artworks");
   const manifestPath = resolve(root, "src/content/artbookContent.json");
 
-  if (!isWithin(root, stagingRoot) || !isWithin(root, artworkRoot) || !isWithin(root, manifestPath)) {
+  if (
+    !isWithin(root, stagingRoot) ||
+    !isWithin(root, rollbackRoot) ||
+    !isWithin(root, artworkRoot) ||
+    !isWithin(root, manifestPath)
+  ) {
     throw new Error("Manifest store paths must remain inside repoRoot");
   }
 
@@ -181,5 +204,80 @@ export function createManifestStore(repoRoot: string): ManifestStore {
     }
   };
 
-  return { readManifest, stageImage, saveImport, writeManifest };
+  const saveEdit = async (args: {
+    sourceRelativePath: string;
+    destinationRelativePath: string;
+    nextManifest: ArtbookContentManifest;
+  }): Promise<void> => {
+    validateManifest(args.nextManifest);
+    const sourcePath = assertArtworkPath(artworkRoot, args.sourceRelativePath, "Source");
+    const destinationPath = assertDestinationPath(artworkRoot, args.destinationRelativePath);
+    if (extname(sourcePath).toLowerCase() !== extname(destinationPath).toLowerCase()) {
+      throw new Error("Edited artwork destination must preserve the source extension");
+    }
+    const sourceBytes = await readFile(sourcePath);
+    const sourceHash = sha256(sourceBytes);
+
+    if (sourcePath === destinationPath) {
+      await writeManifest(args.nextManifest);
+      return;
+    }
+    if (await exists(destinationPath)) {
+      throw new Error(`Destination already exists: ${args.destinationRelativePath}`);
+    }
+
+    let moved = false;
+    try {
+      await mkdir(dirname(destinationPath), { recursive: true });
+      await rename(sourcePath, destinationPath);
+      moved = true;
+
+      const finalBytes = await readFile(destinationPath);
+      if (sha256(finalBytes) !== sourceHash || finalBytes.byteLength !== sourceBytes.byteLength) {
+        throw new Error("Moved artwork bytes do not match the source bytes");
+      }
+      await writeManifest(args.nextManifest);
+    } catch (error) {
+      if (moved) {
+        await rename(destinationPath, sourcePath).catch(() => undefined);
+      }
+      throw error;
+    }
+  };
+
+  const deleteAsset = async (args: {
+    sourceRelativePath: string;
+    nextManifest: ArtbookContentManifest;
+  }): Promise<void> => {
+    validateManifest(args.nextManifest);
+    const sourcePath = assertArtworkPath(artworkRoot, args.sourceRelativePath, "Source");
+    const sourceBytes = await readFile(sourcePath);
+    const sourceHash = sha256(sourceBytes);
+    const rollbackPath = resolve(rollbackRoot, randomUUID());
+    if (!isWithin(root, rollbackPath) || !isWithin(rollbackRoot, rollbackPath)) {
+      throw new Error("Rollback artwork path escapes repoRoot");
+    }
+
+    await mkdir(rollbackRoot, { recursive: true });
+    let moved = false;
+    try {
+      await rename(sourcePath, rollbackPath);
+      moved = true;
+
+      const retainedBytes = await readFile(rollbackPath);
+      if (retainedBytes.byteLength !== sourceBytes.byteLength || sha256(retainedBytes) !== sourceHash) {
+        throw new Error("Rollback artwork bytes do not match the source bytes");
+      }
+
+      await writeManifest(args.nextManifest);
+      await unlink(rollbackPath).catch(() => undefined);
+    } catch (error) {
+      if (moved) {
+        await rename(rollbackPath, sourcePath).catch(() => undefined);
+      }
+      throw error;
+    }
+  };
+
+  return { readManifest, stageImage, saveImport, saveEdit, deleteAsset, writeManifest };
 }
