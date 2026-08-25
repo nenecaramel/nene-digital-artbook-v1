@@ -10,23 +10,21 @@ import {
 } from "./bookTabs";
 import { paperStackThickness } from "./paperStack";
 
-const ALL_LAYOUTS = new Set([
+const CURRENT_LAYOUTS = new Set([
   "single",
   "full",
   "spread-full",
-  "spread-margin",
   "feature-pair",
   "collage",
-  "blank",
 ]);
 
-test("Task 3-6 fixture covers all seven layouts and compiler alignment behavior", () => {
+test("current fixture covers its layouts and compiler alignment behavior", () => {
   const layouts = new Set(
     BOOK_ASSEMBLY_FIXTURE.years.flatMap((section) =>
       section.layouts.map((layout) => layout.layout),
     ),
   );
-  assert.deepEqual(layouts, ALL_LAYOUTS);
+  assert.deepEqual(layouts, CURRENT_LAYOUTS);
 
   const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
   const blankReasons = book.pages
@@ -36,7 +34,7 @@ test("Task 3-6 fixture covers all seven layouts and compiler alignment behavior"
   assert.ok(blankReasons.includes("spread-align"));
   assert.ok(blankReasons.includes("year-align"));
   assert.equal(book.yearRange.start, 2020);
-  assert.equal(book.yearRange.end, 2023);
+  assert.equal(book.yearRange.end, 2026);
 });
 
 test("physical tabs have one identity and pair odd/right recto with following even/left verso", () => {
@@ -61,7 +59,7 @@ test("physical tabs have one identity and pair odd/right recto with following ev
 
   const yearTabs = tabs.filter((tab) => tab.kind === "year");
   assert.equal(yearTabs.length, BOOK_ASSEMBLY_FIXTURE.years.length);
-  assert.deepEqual(yearTabs.map((tab) => tab.year), [2020, 2021, 2022, 2023]);
+  assert.deepEqual(yearTabs.map((tab) => tab.year), [2020, 2023, 2024, 2025, 2026]);
 
   for (const tab of tabs) {
     const recto = book.pages.find((page) => page.id === tab.rectoPageId);

@@ -19,3 +19,4 @@ tmp/
 *.key
 *.p12
 secrets/
+.artbook-editor/

@@ -70,7 +70,7 @@ test("INDEX, year, and END tabs resolve through canonical anchors", () => {
   const tabs = derivePhysicalTabs(book);
 
   const indexTab = tabs.find((tab) => tab.kind === "index")!;
-  const yearTab = tabs.find((tab) => tab.kind === "year" && tab.year === 2021)!;
+  const yearTab = tabs.find((tab) => tab.kind === "year" && tab.year === 2024)!;
   const endTab = tabs.find((tab) => tab.kind === "final")!;
 
   const indexTarget = targetAnchorForTab(book, indexTab);
@@ -79,19 +79,19 @@ test("INDEX, year, and END tabs resolve through canonical anchors", () => {
 
   assert.equal(indexTarget.kind, "index");
   assert.equal(yearTarget.kind, "year-divider");
-  assert.equal(yearTarget.year, 2021);
+  assert.equal(yearTarget.year, 2024);
   assert.equal(endTarget.rightPageId, endTab.rectoPageId);
   assert.equal(endTarget.enginePageIndex, book.pageIndexById[endTab.rectoPageId] - 1);
 });
 
 test("active year exists only for settled open divider/content anchors", () => {
   const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
-  const year = book.anchors.find((item) => item.kind === "year-divider" && item.year === 2021)!;
+  const year = book.anchors.find((item) => item.kind === "year-divider" && item.year === 2024)!;
   const content = book.anchors.find((item) => item.kind === "content" && item.year === 2020)!;
   const index = book.anchors.find((item) => item.kind === "index")!;
   const tail = book.anchors.find((item) => item.kind === "tail")!;
 
-  assert.equal(activeYearForAnchor(year, "open-spread"), 2021);
+  assert.equal(activeYearForAnchor(year, "open-spread"), 2024);
   assert.equal(activeYearForAnchor(content, "open-spread"), 2020);
   assert.equal(activeYearForAnchor(index, "open-spread"), null);
   assert.equal(activeYearForAnchor(tail, "open-spread"), null);

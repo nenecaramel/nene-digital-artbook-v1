@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "editor": "tsx scripts/editor.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/*.test.ts src/**/*.test.ts",
+    "test": "tsx --test src/*.test.ts src/**/*.test.ts tools/editor/*.test.ts",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@types/react": "19.1.10",
     "@types/react-dom": "19.1.7",
     "@vitejs/plugin-react": "4.7.0",
+    "image-size": "^2.0.2",
     "jsdom": "26.1.0",
     "tsx": "4.20.3",
     "typescript": "5.8.3",

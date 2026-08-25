@@ -1,0 +1,313 @@
+{
+  "artworks": [
+    {
+      "id": "2020-single",
+      "width": 1200,
+      "height": 1600,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-spread-full",
+      "width": 2400,
+      "height": 1400,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-full",
+      "width": 1400,
+      "height": 1800,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-feature-main",
+      "width": 1600,
+      "height": 2000,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-feature-small",
+      "width": 1200,
+      "height": 1200,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-collage-a",
+      "width": 1400,
+      "height": 1600,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-collage-b",
+      "width": 1600,
+      "height": 1200,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2020-collage-c",
+      "width": 1200,
+      "height": 1600,
+      "date": {
+        "year": 2020
+      },
+      "hidden": false,
+      "fixturePlaceholder": true
+    },
+    {
+      "id": "2023-08-13-i-am-me",
+      "title": "I AM ME !",
+      "pageSrc": "/artworks/2023/2023-08-13-i-am-me.png",
+      "width": 5712,
+      "height": 3808,
+      "date": {
+        "year": 2023,
+        "month": 8,
+        "day": 13
+      },
+      "hidden": false
+    },
+    {
+      "id": "2023-08-12-new-tomie",
+      "title": "新的富江诞生了",
+      "pageSrc": "/artworks/2023/2023-08-12-new-tomie.jpg",
+      "width": 3671,
+      "height": 4895,
+      "date": {
+        "year": 2023,
+        "month": 8,
+        "day": 12
+      },
+      "hidden": false
+    },
+    {
+      "id": "2023-06-24-daughter",
+      "title": "如出一辙的女儿",
+      "pageSrc": "/artworks/2023/2023-06-24-daughter.png",
+      "width": 5666,
+      "height": 3807,
+      "date": {
+        "year": 2023,
+        "month": 6,
+        "day": 24
+      },
+      "hidden": false
+    },
+    {
+      "id": "2024-05-21-me",
+      "title": "ME",
+      "pageSrc": "/artworks/2023/2024-05-21-me.png",
+      "width": 4057,
+      "height": 5409,
+      "date": {
+        "year": 2024,
+        "month": 5,
+        "day": 21
+      },
+      "sectionYear": 2023,
+      "hidden": false
+    },
+    {
+      "id": "2025-07-09-giselle",
+      "title": "Giselle",
+      "pageSrc": "/artworks/2025/2025-07-09-giselle.jpg",
+      "width": 2754,
+      "height": 3672,
+      "date": {
+        "year": 2025,
+        "month": 7,
+        "day": 9
+      },
+      "sectionYear": 2025,
+      "hidden": false
+    }
+  ],
+  "years": [
+    {
+      "year": 2020,
+      "layouts": [
+        {
+          "id": "single",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "2020-single"
+            }
+          ]
+        },
+        {
+          "id": "spread-full",
+          "layout": "spread-full",
+          "items": [
+            {
+              "artworkId": "2020-spread-full"
+            }
+          ]
+        },
+        {
+          "id": "full",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "2020-full"
+            }
+          ]
+        },
+        {
+          "id": "feature-pair",
+          "layout": "feature-pair",
+          "items": [
+            {
+              "artworkId": "2020-feature-main",
+              "placement": {
+                "x": 0.08,
+                "y": 0.1,
+                "width": 0.58,
+                "height": 0.72,
+                "fit": "contain"
+              }
+            },
+            {
+              "artworkId": "2020-feature-small",
+              "placement": {
+                "x": 0.7,
+                "y": 0.54,
+                "width": 0.22,
+                "height": 0.24,
+                "fit": "contain"
+              }
+            }
+          ]
+        },
+        {
+          "id": "collage",
+          "layout": "collage",
+          "items": [
+            {
+              "artworkId": "2020-collage-a",
+              "placement": {
+                "x": 0.08,
+                "y": 0.1,
+                "width": 0.42,
+                "height": 0.48,
+                "rotationDeg": -1.2,
+                "fit": "contain"
+              }
+            },
+            {
+              "artworkId": "2020-collage-b",
+              "placement": {
+                "x": 0.5,
+                "y": 0.2,
+                "width": 0.38,
+                "height": 0.34,
+                "rotationDeg": 1.1,
+                "fit": "contain"
+              }
+            },
+            {
+              "artworkId": "2020-collage-c",
+              "placement": {
+                "x": 0.3,
+                "y": 0.58,
+                "width": 0.34,
+                "height": 0.3,
+                "rotationDeg": -0.6,
+                "fit": "contain"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2023,
+      "layouts": [
+        {
+          "id": "2023-08-13-i-am-me-spread",
+          "layout": "spread-full",
+          "items": [
+            {
+              "artworkId": "2023-08-13-i-am-me"
+            }
+          ]
+        },
+        {
+          "id": "2024-05-21-me-full",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "2024-05-21-me"
+            }
+          ]
+        },
+        {
+          "id": "2023-08-12-new-tomie-full",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "2023-08-12-new-tomie"
+            }
+          ]
+        },
+        {
+          "id": "2023-06-24-daughter-spread",
+          "layout": "spread-full",
+          "items": [
+            {
+              "artworkId": "2023-06-24-daughter"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2024,
+      "layouts": []
+    },
+    {
+      "year": 2025,
+      "layouts": [
+        {
+          "id": "2025-07-09-giselle-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "2025-07-09-giselle"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2026,
+      "layouts": []
+    }
+  ]
+}
