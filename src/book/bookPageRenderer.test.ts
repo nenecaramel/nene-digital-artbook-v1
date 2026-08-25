@@ -63,8 +63,8 @@ test("layout descriptors preserve segment identity and artwork remains image-loc
   const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
   const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
 
-  const leftSpread = descriptors.find((page) => page.id === "layout:2020:spread-full:left");
-  const rightSpread = descriptors.find((page) => page.id === "layout:2020:spread-full:right");
+  const leftSpread = descriptors.find((page) => page.id === "layout:2023:2023-08-13-i-am-me-spread:left");
+  const rightSpread = descriptors.find((page) => page.id === "layout:2023:2023-08-13-i-am-me-spread:right");
   assert.equal(leftSpread?.layoutSegment, "spread-left");
   assert.equal(rightSpread?.layoutSegment, "spread-right");
 

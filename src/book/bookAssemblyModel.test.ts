@@ -11,11 +11,8 @@ import {
 import { paperStackThickness } from "./paperStack";
 
 const CURRENT_LAYOUTS = new Set([
-  "single",
   "full",
   "spread-full",
-  "feature-pair",
-  "collage",
 ]);
 
 test("current fixture covers its layouts and compiler alignment behavior", () => {
@@ -31,7 +28,6 @@ test("current fixture covers its layouts and compiler alignment behavior", () =>
     .filter((page) => page.ref.type === "compiler-blank")
     .map((page) => page.ref.type === "compiler-blank" ? page.ref.reason : null);
 
-  assert.ok(blankReasons.includes("spread-align"));
   assert.ok(blankReasons.includes("year-align"));
   assert.equal(book.yearRange.start, 2020);
   assert.equal(book.yearRange.end, 2026);

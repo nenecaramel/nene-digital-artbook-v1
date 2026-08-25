@@ -60,14 +60,6 @@ test("manifest migration preserves the current canonical book semantics", () => 
       { id: "index", kind: "index", side: "right" },
       { id: "year:2020:blank", kind: "year-divider-blank", side: "left" },
       { id: "year:2020", kind: "year-divider", side: "right" },
-      { id: "layout:2020:single", kind: "layout", side: "left" },
-      { id: "compiler-blank:spread-align:7", kind: "compiler-blank", side: "right" },
-      { id: "layout:2020:spread-full:left", kind: "layout", side: "left" },
-      { id: "layout:2020:spread-full:right", kind: "layout", side: "right" },
-      { id: "layout:2020:full", kind: "layout", side: "left" },
-      { id: "layout:2020:feature-pair", kind: "layout", side: "right" },
-      { id: "layout:2020:collage", kind: "layout", side: "left" },
-      { id: "compiler-blank:year-align:13", kind: "compiler-blank", side: "right" },
       { id: "year:2023:blank", kind: "year-divider-blank", side: "left" },
       { id: "year:2023", kind: "year-divider", side: "right" },
       { id: "layout:2023:2023-08-13-i-am-me-spread:left", kind: "layout", side: "left" },
@@ -81,10 +73,10 @@ test("manifest migration preserves the current canonical book semantics", () => 
       { id: "year:2025:blank", kind: "year-divider-blank", side: "left" },
       { id: "year:2025", kind: "year-divider", side: "right" },
       { id: "layout:2025:2025-07-09-giselle-layout", kind: "layout", side: "left" },
-      { id: "compiler-blank:year-align:27", kind: "compiler-blank", side: "right" },
+      { id: "compiler-blank:year-align:19", kind: "compiler-blank", side: "right" },
       { id: "year:2026:blank", kind: "year-divider-blank", side: "left" },
       { id: "year:2026", kind: "year-divider", side: "right" },
-      { id: "compiler-blank:tail-align:30", kind: "compiler-blank", side: "left" },
+      { id: "compiler-blank:tail-align:22", kind: "compiler-blank", side: "left" },
       { id: "final-soft-recto", kind: "final-soft-recto", side: "right" },
       { id: "final-soft-blank", kind: "final-soft-blank", side: "left" },
       { id: "back-cover-inner", kind: "back-cover-inner", side: null },
@@ -122,81 +114,41 @@ test("manifest migration preserves the current canonical book semantics", () => 
         artworkIds: [],
       },
       {
-        id: "anchor:content:7",
-        kind: "content",
-        leftPageId: "layout:2020:single",
-        rightPageId: "compiler-blank:spread-align:7",
-        enginePageIndex: 7,
-        year: 2020,
-        layoutIds: ["single"],
-        artworkIds: ["2020-single"],
-      },
-      {
-        id: "anchor:content:9",
-        kind: "content",
-        leftPageId: "layout:2020:spread-full:left",
-        rightPageId: "layout:2020:spread-full:right",
-        enginePageIndex: 9,
-        year: 2020,
-        layoutIds: ["spread-full"],
-        artworkIds: ["2020-spread-full"],
-      },
-      {
-        id: "anchor:content:11",
-        kind: "content",
-        leftPageId: "layout:2020:full",
-        rightPageId: "layout:2020:feature-pair",
-        enginePageIndex: 11,
-        year: 2020,
-        layoutIds: ["full", "feature-pair"],
-        artworkIds: ["2020-full", "2020-feature-main", "2020-feature-small"],
-      },
-      {
-        id: "anchor:content:13",
-        kind: "content",
-        leftPageId: "layout:2020:collage",
-        rightPageId: "compiler-blank:year-align:13",
-        enginePageIndex: 13,
-        year: 2020,
-        layoutIds: ["collage"],
-        artworkIds: ["2020-collage-a", "2020-collage-b", "2020-collage-c"],
-      },
-      {
         id: "anchor:year:2023",
         kind: "year-divider",
         leftPageId: "year:2023:blank",
         rightPageId: "year:2023",
-        enginePageIndex: 15,
+        enginePageIndex: 7,
         year: 2023,
         layoutIds: [],
         artworkIds: [],
       },
       {
-        id: "anchor:content:17",
+        id: "anchor:content:9",
         kind: "content",
         leftPageId: "layout:2023:2023-08-13-i-am-me-spread:left",
         rightPageId: "layout:2023:2023-08-13-i-am-me-spread:right",
-        enginePageIndex: 17,
+        enginePageIndex: 9,
         year: 2023,
         layoutIds: ["2023-08-13-i-am-me-spread"],
         artworkIds: ["2023-08-13-i-am-me"],
       },
       {
-        id: "anchor:content:19",
+        id: "anchor:content:11",
         kind: "content",
         leftPageId: "layout:2023:2024-05-21-me-full",
         rightPageId: "layout:2023:2023-08-12-new-tomie-full",
-        enginePageIndex: 19,
+        enginePageIndex: 11,
         year: 2023,
         layoutIds: ["2024-05-21-me-full", "2023-08-12-new-tomie-full"],
         artworkIds: ["2024-05-21-me", "2023-08-12-new-tomie"],
       },
       {
-        id: "anchor:content:21",
+        id: "anchor:content:13",
         kind: "content",
         leftPageId: "layout:2023:2023-06-24-daughter-spread:left",
         rightPageId: "layout:2023:2023-06-24-daughter-spread:right",
-        enginePageIndex: 21,
+        enginePageIndex: 13,
         year: 2023,
         layoutIds: ["2023-06-24-daughter-spread"],
         artworkIds: ["2023-06-24-daughter"],
@@ -206,7 +158,7 @@ test("manifest migration preserves the current canonical book semantics", () => 
         kind: "year-divider",
         leftPageId: "year:2024:blank",
         rightPageId: "year:2024",
-        enginePageIndex: 23,
+        enginePageIndex: 15,
         year: 2024,
         layoutIds: [],
         artworkIds: [],
@@ -216,17 +168,17 @@ test("manifest migration preserves the current canonical book semantics", () => 
         kind: "year-divider",
         leftPageId: "year:2025:blank",
         rightPageId: "year:2025",
-        enginePageIndex: 25,
+        enginePageIndex: 17,
         year: 2025,
         layoutIds: [],
         artworkIds: [],
       },
       {
-        id: "anchor:content:27",
+        id: "anchor:content:19",
         kind: "content",
         leftPageId: "layout:2025:2025-07-09-giselle-layout",
-        rightPageId: "compiler-blank:year-align:27",
-        enginePageIndex: 27,
+        rightPageId: "compiler-blank:year-align:19",
+        enginePageIndex: 19,
         year: 2025,
         layoutIds: ["2025-07-09-giselle-layout"],
         artworkIds: ["2025-07-09-giselle"],
@@ -236,7 +188,7 @@ test("manifest migration preserves the current canonical book semantics", () => 
         kind: "year-divider",
         leftPageId: "year:2026:blank",
         rightPageId: "year:2026",
-        enginePageIndex: 29,
+        enginePageIndex: 21,
         year: 2026,
         layoutIds: [],
         artworkIds: [],
@@ -244,9 +196,9 @@ test("manifest migration preserves the current canonical book semantics", () => 
       {
         id: "anchor:end",
         kind: "end",
-        leftPageId: "compiler-blank:tail-align:30",
+        leftPageId: "compiler-blank:tail-align:22",
         rightPageId: "final-soft-recto",
-        enginePageIndex: 31,
+        enginePageIndex: 23,
         year: null,
         layoutIds: [],
         artworkIds: [],
@@ -256,7 +208,7 @@ test("manifest migration preserves the current canonical book semantics", () => 
         kind: "tail",
         leftPageId: "final-soft-blank",
         rightPageId: "back-cover-inner",
-        enginePageIndex: 33,
+        enginePageIndex: 25,
         year: null,
         layoutIds: [],
         artworkIds: [],
@@ -264,10 +216,10 @@ test("manifest migration preserves the current canonical book semantics", () => 
     ],
     indexEntries: [
       { year: 2020, canonicalPageNumber: 5, anchorId: "anchor:year:2020" },
-      { year: 2023, canonicalPageNumber: 15, anchorId: "anchor:year:2023" },
-      { year: 2024, canonicalPageNumber: 23, anchorId: "anchor:year:2024" },
-      { year: 2025, canonicalPageNumber: 25, anchorId: "anchor:year:2025" },
-      { year: 2026, canonicalPageNumber: 29, anchorId: "anchor:year:2026" },
+      { year: 2023, canonicalPageNumber: 7, anchorId: "anchor:year:2023" },
+      { year: 2024, canonicalPageNumber: 15, anchorId: "anchor:year:2024" },
+      { year: 2025, canonicalPageNumber: 17, anchorId: "anchor:year:2025" },
+      { year: 2026, canonicalPageNumber: 21, anchorId: "anchor:year:2026" },
     ],
     yearRange: { start: 2020, end: 2026 },
     yearToAnchorId: {
@@ -337,7 +289,30 @@ test("year baseline and ME/Tomie canonical sides stay explicit", () => {
   assert.equal(mePage.side, "left");
   assert.equal(tomiePage.side, "right");
   assert.equal(book.artworkToAnchorId["2024-05-21-me"], book.artworkToAnchorId["2023-08-12-new-tomie"]);
-  assert.equal(book.artworkToAnchorId["2024-05-21-me"], "anchor:content:19");
+  assert.equal(book.artworkToAnchorId["2024-05-21-me"], "anchor:content:11");
+});
+
+test("2020 keeps its YearSection but removes all fixture artwork content", () => {
+  const fixtureArtworkIds = [
+    "2020-single",
+    "2020-spread-full",
+    "2020-full",
+    "2020-feature-main",
+    "2020-feature-small",
+    "2020-collage-a",
+    "2020-collage-b",
+    "2020-collage-c",
+  ];
+  const section2020 = ARTBOOK_CONTENT_MANIFEST.years.find((section) => section.year === 2020);
+
+  assert.ok(section2020);
+  assert.deepEqual(section2020.layouts, []);
+  assert.deepEqual(
+    ARTBOOK_CONTENT_MANIFEST.artworks
+      .filter((artwork) => fixtureArtworkIds.includes(artwork.id))
+      .map((artwork) => artwork.id),
+    [],
+  );
 });
 
 test("manifest keeps truthful dates while preserving the 2023 visual section", () => {
@@ -356,15 +331,19 @@ test("manifest keeps truthful dates while preserving the 2023 visual section", (
 });
 
 test("artwork sectionYear defaults to the artwork date year", () => {
-  const single = ARTBOOK_CONTENT_MANIFEST.artworks.find((artwork) => artwork.id === "2020-single");
-  assert.ok(single);
-  assert.equal(single.date.year, 2020);
-  assert.equal(single.sectionYear, undefined);
+  const artwork = ARTBOOK_CONTENT_MANIFEST.artworks.find(
+    (candidate) => candidate.id === "2023-08-13-i-am-me",
+  );
+  assert.ok(artwork);
+  assert.equal(artwork.date.year, 2023);
+  assert.equal(artwork.sectionYear, undefined);
 
   const materialized = materializeArtbookContent(ARTBOOK_CONTENT_MANIFEST);
-  const materializedSingle = materialized.artworks.find((artwork) => artwork.id === "2020-single");
-  assert.ok(materializedSingle);
-  assert.equal(materializedSingle.sectionYear, undefined);
+  const materializedArtwork = materialized.artworks.find(
+    (candidate) => candidate.id === "2023-08-13-i-am-me",
+  );
+  assert.ok(materializedArtwork);
+  assert.equal(materializedArtwork.sectionYear, undefined);
   assert.doesNotThrow(() => compileCanonicalBook(materialized));
 });
 
@@ -380,60 +359,4 @@ test("wrong sectionYear is rejected without mutating the source manifest", () =>
     /cross-year.*2022 != 2023/i,
   );
   assert.deepEqual(ARTBOOK_CONTENT_MANIFEST, originalManifest);
-});
-
-test("legacy feature-pair and collage placements remain fully preserved", () => {
-  const section = ARTBOOK_CONTENT_MANIFEST.years.find((year) => year.year === 2020);
-  assert.ok(section);
-
-  const featurePair = section.layouts.find((layout) => layout.id === "feature-pair");
-  assert.ok(featurePair);
-  assert.deepEqual(featurePair.items, [
-    {
-      artworkId: "2020-feature-main",
-      placement: { x: 0.08, y: 0.1, width: 0.58, height: 0.72, fit: "contain" },
-    },
-    {
-      artworkId: "2020-feature-small",
-      placement: { x: 0.7, y: 0.54, width: 0.22, height: 0.24, fit: "contain" },
-    },
-  ]);
-
-  const collage = section.layouts.find((layout) => layout.id === "collage");
-  assert.ok(collage);
-  assert.deepEqual(collage.items, [
-    {
-      artworkId: "2020-collage-a",
-      placement: {
-        x: 0.08,
-        y: 0.1,
-        width: 0.42,
-        height: 0.48,
-        rotationDeg: -1.2,
-        fit: "contain",
-      },
-    },
-    {
-      artworkId: "2020-collage-b",
-      placement: {
-        x: 0.5,
-        y: 0.2,
-        width: 0.38,
-        height: 0.34,
-        rotationDeg: 1.1,
-        fit: "contain",
-      },
-    },
-    {
-      artworkId: "2020-collage-c",
-      placement: {
-        x: 0.3,
-        y: 0.58,
-        width: 0.34,
-        height: 0.3,
-        rotationDeg: -0.6,
-        fit: "contain",
-      },
-    },
-  ]);
 });

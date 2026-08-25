@@ -399,24 +399,79 @@ test("duplicate artwork and layout ids are rejected immutably", () => {
 });
 
 test("reordering feature-pair and collage moves complete layouts without changing placements", () => {
+  const source = {
+    artworks: [
+      artwork("feature-main"),
+      artwork("feature-small"),
+      artwork("collage-a"),
+      artwork("collage-b"),
+      artwork("collage-c"),
+      artwork("plain"),
+    ],
+    years: [
+      {
+        year: 2023,
+        layouts: [
+          {
+            id: "feature-pair",
+            layout: "feature-pair" as const,
+            items: [
+              {
+                artworkId: "feature-main",
+                placement: { x: 0.08, y: 0.1, width: 0.58, height: 0.72, fit: "contain" as const },
+              },
+              {
+                artworkId: "feature-small",
+                placement: { x: 0.7, y: 0.54, width: 0.22, height: 0.24, fit: "contain" as const },
+              },
+            ],
+          },
+          {
+            id: "collage",
+            layout: "collage" as const,
+            items: [
+              {
+                artworkId: "collage-a",
+                placement: { x: 0.08, y: 0.1, width: 0.42, height: 0.48, rotationDeg: -1.2, fit: "contain" as const },
+              },
+              {
+                artworkId: "collage-b",
+                placement: { x: 0.5, y: 0.2, width: 0.38, height: 0.34, rotationDeg: 1.1, fit: "contain" as const },
+              },
+              {
+                artworkId: "collage-c",
+                placement: { x: 0.3, y: 0.58, width: 0.34, height: 0.3, rotationDeg: -0.6, fit: "contain" as const },
+              },
+            ],
+          },
+          {
+            id: "plain-layout",
+            layout: "full" as const,
+            items: [{ artworkId: "plain" }],
+          },
+        ],
+      },
+    ],
+  } satisfies ArtbookContentManifest;
+  const sourceSnapshot = structuredClone(source);
+
   for (const layoutId of ["feature-pair", "collage"] as const) {
-    const source = structuredClone(ARTBOOK_CONTENT_MANIFEST);
-    const originalLayout = source.years.find((section) => section.year === 2020)!.layouts.find(
+    const originalLayout = source.years.find((section) => section.year === 2023)!.layouts.find(
       (layout) => layout.id === layoutId,
     )!;
     const originalLayoutSnapshot = structuredClone(originalLayout);
     const result = reorderLayout(source, {
-      sectionYear: 2020,
+      sectionYear: 2023,
       layoutId,
-      targetIndex: layoutId === "feature-pair" ? 4 : 0,
+      targetIndex: layoutId === "feature-pair" ? 2 : 0,
     });
-    const reordered = result.years.find((section) => section.year === 2020)!.layouts.find(
+    const reordered = result.years.find((section) => section.year === 2023)!.layouts.find(
       (layout) => layout.id === layoutId,
     )!;
 
     assert.deepEqual(reordered, originalLayoutSnapshot);
     assert.doesNotThrow(() => compileManifest(result));
-    assert.deepEqual(source, structuredClone(ARTBOOK_CONTENT_MANIFEST));
+    assert.deepEqual(source, sourceSnapshot);
   }
 });
 
