@@ -4,7 +4,7 @@ import {
   type ArtbookContentManifest,
   type ManifestArtwork,
 } from "../../src/content/artbookContent";
-import type { BookLayoutEntry, CompiledBook } from "../../src/book/bookModel";
+import type { ArtworkDate, BookLayoutEntry, CompiledBook } from "../../src/book/bookModel";
 
 export type LayoutMode = "full" | "single" | "spread-full" | "spread-margin" | "blank";
 
@@ -29,6 +29,15 @@ type BlankInsertInput = {
   sectionYear: number;
   layoutId: string;
   intent: InsertIntent;
+};
+
+export type ArtworkEditInput = {
+  artworkId: string;
+  title?: string;
+  date: ArtworkDate;
+  sectionYear: number;
+  pageSrc: string;
+  layout: Exclude<LayoutMode, "blank">;
 };
 
 type PairIntent = Extract<InsertIntent, { kind: "right-of" | "left-of" }>;
@@ -332,6 +341,77 @@ export function insertBlankLayout(
     layout: "blank",
     items: [],
   });
+  compileManifest(proposed);
+  return proposed;
+}
+
+function assertEditableArtworkLayout(layout: BookLayoutEntry): void {
+  if (layout.layout === "feature-pair" || layout.layout === "collage") {
+    throw new Error(`Artwork in complex layout ${layout.id} is read-only`);
+  }
+  if (
+    layout.layout === "blank" ||
+    !["full", "single", "spread-full", "spread-margin"].includes(layout.layout) ||
+    layout.items.length !== 1
+  ) {
+    throw new Error(`Artwork layout ${layout.id} is not a simple editable layout`);
+  }
+}
+
+function assertEditableLayout(layout: LayoutMode): asserts layout is Exclude<LayoutMode, "blank"> {
+  if (!["full", "single", "spread-full", "spread-margin"].includes(layout)) {
+    throw new Error(`Unsupported editable artwork layout: ${layout}`);
+  }
+}
+
+export function applyArtworkEdit(
+  manifest: ArtbookContentManifest,
+  input: ArtworkEditInput,
+): ArtbookContentManifest {
+  assertEditableLayout(input.layout);
+  if (!input.pageSrc.startsWith("/artworks/") || input.pageSrc.includes("\0")) {
+    throw new Error("Edited artwork pageSrc must remain under /artworks");
+  }
+
+  const artworkIndex = manifest.artworks.findIndex((artwork) => artwork.id === input.artworkId);
+  if (artworkIndex === -1) {
+    throw new Error(`Artwork ${input.artworkId} does not exist`);
+  }
+
+  const owners = manifest.years.flatMap((section, sectionIndex) =>
+    section.layouts.flatMap((layout, layoutIndex) =>
+      layout.items.some((item) => item.artworkId === input.artworkId)
+        ? [{ sectionIndex, layoutIndex, layout }]
+        : [],
+    ),
+  );
+  if (owners.length === 0) {
+    throw new Error(`Artwork ${input.artworkId} has no owning layout`);
+  }
+  if (owners.length !== 1) {
+    throw new Error(`Artwork ${input.artworkId} must have exactly one owning layout`);
+  }
+  const owner = owners[0];
+  assertEditableArtworkLayout(owner.layout);
+  sectionFor(manifest, input.sectionYear);
+
+  const proposed = cloneManifest(manifest);
+  const proposedArtwork = proposed.artworks[artworkIndex];
+  proposedArtwork.title = input.title;
+  proposedArtwork.date = structuredClone(input.date);
+  proposedArtwork.sectionYear = input.sectionYear;
+  proposedArtwork.pageSrc = input.pageSrc;
+
+  const proposedOwnerSection = proposed.years[owner.sectionIndex];
+  const proposedOwnerLayout = proposedOwnerSection.layouts[owner.layoutIndex];
+  proposedOwnerLayout.layout = input.layout;
+
+  if (proposedOwnerSection.year !== input.sectionYear) {
+    const destinationSection = sectionFor(proposed, input.sectionYear);
+    const [movedLayout] = proposedOwnerSection.layouts.splice(owner.layoutIndex, 1);
+    destinationSection.layouts.push(movedLayout);
+  }
+
   compileManifest(proposed);
   return proposed;
 }

@@ -246,6 +246,22 @@ function artworkSaveBody(token: string, overrides: Record<string, unknown> = {})
   });
 }
 
+function artworkEditBody(overrides: Record<string, unknown> = {}) {
+  return JSON.stringify({
+    artworkId: "existing",
+    title: "Edited existing",
+    date: { year: 2024, month: 5, day: 21 },
+    sectionYear: 2023,
+    destinationRelativePath: "2023/existing-renamed.png",
+    layout: "spread-margin",
+    width: 9999,
+    height: 8888,
+    sha256: "forged",
+    sourceRelativePath: "/tmp/forged.png",
+    ...overrides,
+  });
+}
+
 function fakeResponse(): { response: ServerResponse; state: { statusCode: number; body: string } } {
   const state = { statusCode: 0, body: "" };
   const response = {
@@ -413,6 +429,92 @@ test("artwork save uses server-side staged analysis and ignores forged metadata"
         [...await readFile(join(repoRoot, "public/artworks/2023/imported.png"))],
         [...PNG_1X1],
       );
+    } finally {
+      await stopApi(server);
+    }
+  });
+});
+
+test("edit endpoint derives the source asset and preserves its bytes while moving a simple layout across years", async () => {
+  const manifest = baseManifest();
+  manifest.years.push({ year: 2025, layouts: [] });
+  await withTempRepo(async (repoRoot) => {
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    await mkdir(join(repoRoot, "public/artworks/2023"), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/edit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: artworkEditBody({ sectionYear: 2025, destinationRelativePath: "2025/existing-renamed.png" }),
+      });
+      assert.equal(response.status, 200);
+      const body = jsonBody(response);
+      const edited = body.manifest.artworks.find((item: any) => item.id === "existing");
+      assert.equal(edited.id, "existing");
+      assert.equal(edited.title, "Edited existing");
+      assert.deepEqual(edited.date, { year: 2024, month: 5, day: 21 });
+      assert.equal(edited.sectionYear, 2025);
+      assert.equal(edited.pageSrc, "/artworks/2025/existing-renamed.png");
+      assert.equal(edited.width, 1);
+      assert.equal(edited.height, 1);
+      assert.deepEqual(body.manifest.years[0].layouts.map((layout: any) => layout.id), ["tail-layout"]);
+      assert.deepEqual(body.manifest.years[1].layouts.map((layout: any) => layout.id), ["existing-layout"]);
+      assert.deepEqual(
+        [...await readFile(join(repoRoot, "public/artworks/2025/existing-renamed.png"))],
+        [...PNG_1X1],
+      );
+      await assert.rejects(stat(sourcePath));
+    } finally {
+      await stopApi(server);
+    }
+  }, manifest);
+});
+
+test("edit endpoint keeps complex layouts read-only and leaves files and manifest unchanged", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const sourcePath = join(repoRoot, "public/artworks/2023/complex-main.png");
+    await mkdir(join(repoRoot, "public/artworks/2023"), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/edit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: artworkEditBody({ artworkId: "complex-main", destinationRelativePath: "2023/complex-main-renamed.png" }),
+      });
+      assert.equal(response.status, 400);
+      assert.match(String(jsonBody(response).error), /complex|read-only|simple/i);
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+      assert.deepEqual(await readFile(sourcePath), Buffer.from(PNG_1X1));
+      await assert.rejects(stat(join(repoRoot, "public/artworks/2023/complex-main-renamed.png")));
+    } finally {
+      await stopApi(server);
+    }
+  }, complexManifest());
+});
+
+test("edit destination collisions return 409 without changing the source or manifest", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    const destinationPath = join(repoRoot, "public/artworks/2023/existing-renamed.png");
+    await mkdir(join(repoRoot, "public/artworks/2023"), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    await writeFile(destinationPath, Buffer.from("collision", "utf8"));
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/edit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: artworkEditBody(),
+      });
+      assert.equal(response.status, 409);
+      assert.deepEqual(await readFile(sourcePath), Buffer.from(PNG_1X1));
+      assert.deepEqual(await readFile(destinationPath), Buffer.from("collision", "utf8"));
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
     } finally {
       await stopApi(server);
     }

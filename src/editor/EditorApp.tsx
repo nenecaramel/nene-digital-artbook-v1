@@ -12,6 +12,7 @@ import {
   type AuthoringIntent,
   type EditorApi,
   type EditorState,
+  type EditArtworkInput,
   type ReorderInput,
   type SaveArtworkInput,
   type SaveBlankInput,
@@ -47,6 +48,17 @@ type ArtworkForm = {
   insertionTarget: string;
 };
 
+type EditArtworkForm = {
+  artworkId: string;
+  title: string;
+  dateYear: string;
+  dateMonth: string;
+  dateDay: string;
+  sectionYear: string;
+  destinationRelativePath: string;
+  layout: ArtworkLayout;
+};
+
 type BlankForm = {
   sectionYear: string;
   layoutId: string;
@@ -65,6 +77,17 @@ const emptyArtworkForm: ArtworkForm = {
   layout: "full",
   insertionKind: "section-end",
   insertionTarget: "",
+};
+
+const emptyEditArtworkForm: EditArtworkForm = {
+  artworkId: "",
+  title: "",
+  dateYear: "",
+  dateMonth: "",
+  dateDay: "",
+  sectionYear: "",
+  destinationRelativePath: "",
+  layout: "full",
 };
 
 const emptyBlankForm: BlankForm = {
@@ -168,12 +191,49 @@ function initialYear(state: EditorState): string {
   return String(state.years[0]?.year ?? "");
 }
 
+function relativeArtworkPath(pageSrc: string | undefined): string {
+  return pageSrc?.startsWith("/artworks/") ? pageSrc.slice("/artworks/".length) : pageSrc ?? "";
+}
+
+function suggestedYearPath(path: string, sectionYear: string): string {
+  if (!sectionYear.trim()) return path;
+  const segments = path.split("/");
+  if (segments.length >= 2 && segments[0]) {
+    segments[0] = sectionYear;
+    return segments.join("/");
+  }
+  return path ? `${sectionYear}/${path}` : "";
+}
+
+function editFormFromArtwork(artwork: EditorState["artworks"][number]): EditArtworkForm {
+  return {
+    artworkId: artwork.id,
+    title: artwork.title ?? "",
+    dateYear: String(artwork.date.year),
+    dateMonth: artwork.date.month === undefined ? "" : String(artwork.date.month),
+    dateDay: artwork.date.day === undefined ? "" : String(artwork.date.day),
+    sectionYear: String(artwork.sectionYear ?? artwork.date.year),
+    destinationRelativePath: relativeArtworkPath(artwork.pageSrc),
+    layout: "full",
+  };
+}
+
+function isSimpleEditableLayout(layout: BookLayoutEntry | undefined): boolean {
+  return Boolean(
+    layout &&
+    ["full", "single", "spread-full", "spread-margin"].includes(layout.layout) &&
+    layout.items.length === 1,
+  );
+}
+
 export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi }: EditorAppProps) {
   const [state, setState] = useState<EditorState | null>(null);
   const [status, setStatus] = useState<EditorStatus>("loading");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [artworkForm, setArtworkForm] = useState<ArtworkForm>(emptyArtworkForm);
+  const [editArtworkForm, setEditArtworkForm] = useState<EditArtworkForm>(emptyEditArtworkForm);
+  const [editPathTouched, setEditPathTouched] = useState(false);
   const [blankForm, setBlankForm] = useState<BlankForm>(emptyBlankForm);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
@@ -196,6 +256,16 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const blankYear = Number(blankForm.sectionYear || state?.years[0]?.year);
   const blankSection = state?.years.find((section) => section.year === blankYear);
   const blankLayouts = blankSection?.layouts ?? [];
+  const selectedEditArtwork = artworksById.get(editArtworkForm.artworkId);
+  const editOwners = state?.years.flatMap((section) =>
+    section.layouts.flatMap((layout) =>
+      layout.items.some((item) => item.artworkId === editArtworkForm.artworkId)
+        ? [{ sectionYear: section.year, layout }]
+        : [],
+    ),
+  ) ?? [];
+  const editOwner = editOwners.length === 1 ? editOwners[0] : undefined;
+  const editReadOnly = Boolean(selectedEditArtwork && (!editOwner || !isSimpleEditableLayout(editOwner.layout)));
   const busy = status === "analyzing" || status === "saving" || status === "reordering";
 
   useEffect(() => {
@@ -212,6 +282,12 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
           dateYear: previous.dateYear || year,
         }));
         setBlankForm((previous) => ({ ...previous, sectionYear: previous.sectionYear || year }));
+        const firstArtwork = nextState.artworks[0];
+        if (firstArtwork) {
+          setEditArtworkForm((previous) => previous.artworkId
+            ? previous
+            : editFormFromArtwork(firstArtwork));
+        }
         setStatus("ready");
       })
       .catch((loadError) => {
@@ -249,6 +325,44 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
 
   function updateArtworkField(field: keyof ArtworkForm, value: string): void {
     setArtworkForm((previous) => ({ ...previous, [field]: value }));
+  }
+
+  function selectEditArtwork(artworkId: string): void {
+    const artwork = artworksById.get(artworkId);
+    if (!artwork) {
+      setEditArtworkForm(emptyEditArtworkForm);
+      setEditPathTouched(false);
+      return;
+    }
+    const owner = state?.years.flatMap((section) => section.layouts
+      .filter((layout) => layout.items.some((item) => item.artworkId === artworkId))
+      .map((layout) => ({ sectionYear: section.year, layout })))[0];
+    setEditArtworkForm({
+      ...editFormFromArtwork(artwork),
+      layout: owner && isSimpleEditableLayout(owner.layout) ? owner.layout.layout as ArtworkLayout : "full",
+    });
+    setEditPathTouched(false);
+    setError("");
+    setMessage("");
+  }
+
+  function updateEditField(field: keyof EditArtworkForm, value: string): void {
+    if (field === "artworkId") {
+      selectEditArtwork(value);
+      return;
+    }
+    if (field === "destinationRelativePath") setEditPathTouched(true);
+    setEditArtworkForm((previous) => ({ ...previous, [field]: value }));
+  }
+
+  function updateEditSectionYear(value: string): void {
+    setEditArtworkForm((previous) => ({
+      ...previous,
+      sectionYear: value,
+      destinationRelativePath: editPathTouched
+        ? previous.destinationRelativePath
+        : suggestedYearPath(previous.destinationRelativePath, value),
+    }));
   }
 
   function updateBlankField(field: keyof BlankForm, value: string): void {
@@ -360,6 +474,41 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       setStatus("ready");
     } catch (saveError) {
       setError(errorMessage(saveError));
+      setStatus("ready");
+    }
+  }
+
+  async function handleSaveEdit(): Promise<void> {
+    if (busy || !selectedEditArtwork || editReadOnly) return;
+    try {
+      const sectionYear = parseRequiredInteger(editArtworkForm.sectionYear, "Section year");
+      const dateYear = parseRequiredInteger(editArtworkForm.dateYear, "True date year");
+      const month = parseOptionalInteger(editArtworkForm.dateMonth, "True date month");
+      const day = parseOptionalInteger(editArtworkForm.dateDay, "True date day");
+      const input: EditArtworkInput = {
+        artworkId: selectedEditArtwork.id,
+        ...(editArtworkForm.title ? { title: editArtworkForm.title } : {}),
+        date: {
+          year: dateYear,
+          ...(month === undefined ? {} : { month }),
+          ...(day === undefined ? {} : { day }),
+        },
+        sectionYear,
+        destinationRelativePath: editArtworkForm.destinationRelativePath,
+        layout: editArtworkForm.layout,
+      };
+      setStatus("saving");
+      setError("");
+      setMessage("");
+      const nextState = await api.editArtwork(input);
+      setState(nextState);
+      const nextArtwork = nextState.artworks.find((artwork) => artwork.id === selectedEditArtwork.id);
+      if (nextArtwork) setEditArtworkForm(editFormFromArtwork(nextArtwork));
+      setEditPathTouched(false);
+      setMessage("Edited");
+      setStatus("ready");
+    } catch (editError) {
+      setError(errorMessage(editError));
       setStatus("ready");
     }
   }
@@ -602,6 +751,55 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
           <button className="editor-primary-button" data-testid="save-artwork" type="button" disabled={!analysis || busy} onClick={() => void handleSaveArtwork()}>
             Save artwork
           </button>
+        </section>
+
+        <section className="editor-panel editor-edit-panel" aria-labelledby="edit-heading">
+          <div className="editor-panel-heading">
+            <div>
+              <p className="editor-kicker">Stable artwork ids stay fixed</p>
+              <h2 id="edit-heading">Edit existing artwork</h2>
+            </div>
+          </div>
+          {state?.artworks.length ? (
+            <>
+              <div className="editor-form-grid">
+                <label>Artwork
+                  <select name="editArtwork" value={editArtworkForm.artworkId} onChange={(event) => selectEditArtwork(event.target.value)} disabled={busy}>
+                    {state.artworks.map((artwork) => <option key={artwork.id} value={artwork.id}>{artworkTitle(artwork, artwork.id)}</option>)}
+                  </select>
+                </label>
+                <label>Title<input name="editTitle" value={editArtworkForm.title} disabled={busy || editReadOnly} onInput={(event) => updateEditField("title", event.currentTarget.value)} /></label>
+                <label>True date — year<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
+                <label>True date — month<input name="editDateMonth" inputMode="numeric" value={editArtworkForm.dateMonth} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateMonth", event.currentTarget.value)} /></label>
+                <label>True date — day<input name="editDateDay" inputMode="numeric" value={editArtworkForm.dateDay} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateDay", event.currentTarget.value)} /></label>
+                <label>Section year<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy || editReadOnly} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} /></label>
+                <label className="editor-field-wide">Destination relative path<input name="editDestinationRelativePath" value={editArtworkForm.destinationRelativePath} disabled={busy || editReadOnly} onInput={(event) => updateEditField("destinationRelativePath", event.currentTarget.value)} /></label>
+                <label>Layout
+                  <select name="editLayout" value={editArtworkForm.layout} disabled={busy || editReadOnly} onChange={(event) => updateEditField("layout", event.target.value)}>
+                    <option value="full">full</option>
+                    <option value="single">single</option>
+                    <option value="spread-full">spread-full</option>
+                    <option value="spread-margin">spread-margin</option>
+                  </select>
+                </label>
+              </div>
+              {selectedEditArtwork && (
+                <p className="editor-edit-proposed-path" data-testid="edit-proposed-path">
+                  Proposed destination: {editArtworkForm.destinationRelativePath}
+                </p>
+              )}
+              {selectedEditArtwork && editReadOnly && (
+                <p className="editor-readonly" data-testid="edit-readonly">
+                  This artwork belongs to a complex or ambiguous layout and is read-only.
+                </p>
+              )}
+              <button className="editor-primary-button" data-testid="edit-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={() => void handleSaveEdit()}>
+                Save artwork changes
+              </button>
+            </>
+          ) : (
+            <p>No existing artworks are available.</p>
+          )}
         </section>
 
         <section className="editor-panel editor-blank-panel" aria-labelledby="blank-heading">

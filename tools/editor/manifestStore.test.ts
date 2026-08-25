@@ -122,6 +122,114 @@ test("saveImport preserves exact staged bytes in the final asset", async () => {
   });
 });
 
+test("saveEdit moves an existing asset byte-for-byte and updates only through the manifest write", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    const destinationPath = join(repoRoot, "public/artworks/2023/renamed.png");
+    const originalBytes = Buffer.from(PNG_1X1);
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, originalBytes);
+    const nextManifest = baseManifest();
+    nextManifest.artworks[0].title = "Renamed artwork";
+    nextManifest.artworks[0].pageSrc = "/artworks/2023/renamed.png";
+
+    await store.saveEdit({
+      sourceRelativePath: "2023/existing.png",
+      destinationRelativePath: "2023/renamed.png",
+      nextManifest,
+    });
+
+    await assert.rejects(access(sourcePath));
+    assert.deepEqual(await readFile(destinationPath), originalBytes);
+    assert.equal(sha256(await readFile(destinationPath)), sha256(originalBytes));
+    assert.deepEqual(await store.readManifest(), nextManifest);
+  });
+});
+
+test("saveEdit rejects destination collisions and preserves the source and manifest", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    const destinationPath = join(repoRoot, "public/artworks/2023/renamed.png");
+    const sourceBytes = Buffer.from(PNG_1X1);
+    const destinationBytes = Buffer.from("existing destination", "utf8");
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, sourceBytes);
+    await writeFile(destinationPath, destinationBytes);
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const nextManifest = baseManifest();
+    nextManifest.artworks[0].pageSrc = "/artworks/2023/renamed.png";
+
+    await assert.rejects(
+      store.saveEdit({
+        sourceRelativePath: "2023/existing.png",
+        destinationRelativePath: "2023/renamed.png",
+        nextManifest,
+      }),
+      /already exists|collision|destination/i,
+    );
+    assert.deepEqual(await readFile(sourcePath), sourceBytes);
+    assert.deepEqual(await readFile(destinationPath), destinationBytes);
+    assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+  });
+});
+
+test("saveEdit rejects changing the source extension", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    const nextManifest = baseManifest();
+    nextManifest.artworks[0].pageSrc = "/artworks/2023/existing.jpg";
+
+    await assert.rejects(
+      store.saveEdit({
+        sourceRelativePath: "2023/existing.png",
+        destinationRelativePath: "2023/existing.jpg",
+        nextManifest,
+      }),
+      /extension/i,
+    );
+    assert.deepEqual(await readFile(sourcePath), Buffer.from(PNG_1X1));
+    await assert.rejects(access(join(repoRoot, "public/artworks/2023/existing.jpg")));
+  });
+});
+
+test("saveEdit rolls back an exact move when the manifest write fails", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    const destinationPath = join(repoRoot, "public/artworks/2023/renamed.png");
+    const sourceBytes = Buffer.from(PNG_1X1);
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, sourceBytes);
+    const manifestDirectory = join(repoRoot, "src/content");
+    const originalManifest = await readFile(join(manifestDirectory, "artbookContent.json"));
+    const nextManifest = baseManifest();
+    nextManifest.artworks[0].pageSrc = "/artworks/2023/renamed.png";
+
+    await chmod(manifestDirectory, 0o555);
+    try {
+      await assert.rejects(
+        store.saveEdit({
+          sourceRelativePath: "2023/existing.png",
+          destinationRelativePath: "2023/renamed.png",
+          nextManifest,
+        }),
+        /manifest|write|permission|read-only/i,
+      );
+    } finally {
+      await chmod(manifestDirectory, 0o755);
+    }
+
+    assert.deepEqual(await readFile(sourcePath), sourceBytes);
+    await assert.rejects(access(destinationPath));
+    assert.deepEqual(await readFile(join(manifestDirectory, "artbookContent.json")), originalManifest);
+  });
+});
+
 test("destination collisions reject without overwriting the existing asset", async () => {
   await withTempRepo(async (repoRoot) => {
     const store = createManifestStore(repoRoot);

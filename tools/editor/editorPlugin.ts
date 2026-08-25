@@ -6,6 +6,7 @@ import {
   type StagedArtwork,
 } from "./manifestStore";
 import {
+  applyArtworkEdit,
   applyArtworkImport,
   insertBlankLayout,
   reorderLayout,
@@ -234,6 +235,13 @@ function parseDestination(value: unknown): string {
   return value;
 }
 
+function sourceRelativePath(pageSrc: string | undefined): string {
+  if (typeof pageSrc !== "string" || !pageSrc.startsWith("/artworks/")) {
+    throw new EditorHttpError(400, "Existing artwork pageSrc must remain under /artworks");
+  }
+  return parseDestination(pageSrc.slice("/artworks/".length));
+}
+
 function editorState(manifest: ArtbookContentManifest, artbookPreviewUrl: string): EditorState {
   return {
     artbookPreviewUrl,
@@ -365,7 +373,7 @@ export function createEditorApiHandler(options: EditorApiOptions) {
         const date = parseDate(body.date);
         const sectionYear = requireInteger(body, "sectionYear");
         const destinationRelativePath = parseDestination(body.destinationRelativePath);
-        const layout = requireString(body, "layout") as LayoutMode;
+        const layout = requireString(body, "layout") as Exclude<LayoutMode, "blank">;
         const intent = parseIntent(body.intent);
         const artwork: ManifestArtwork = {
           id,
@@ -396,6 +404,42 @@ export function createEditorApiHandler(options: EditorApiOptions) {
           storeError(error);
         }
         stagedByToken.delete(token);
+        sendJson(response, 200, editorState(await store.readManifest(), options.artbookPreviewUrl));
+        return;
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/editor/edit") {
+        const body = await readJson(request);
+        const artworkId = requireString(body, "artworkId");
+        const title = body.title === undefined ? undefined : requireString(body, "title");
+        const date = parseDate(body.date);
+        const sectionYear = requireInteger(body, "sectionYear");
+        const destinationRelativePath = parseDestination(body.destinationRelativePath);
+        const layout = requireString(body, "layout") as Exclude<LayoutMode, "blank">;
+        const current = await store.readManifest();
+        const existingArtwork = current.artworks.find((artwork) => artwork.id === artworkId);
+        if (!existingArtwork) {
+          throw new EditorHttpError(404, `Artwork ${artworkId} does not exist`);
+        }
+        const sourcePath = sourceRelativePath(existingArtwork.pageSrc);
+        let nextManifest: ArtbookContentManifest;
+        try {
+          nextManifest = applyArtworkEdit(current, {
+            artworkId,
+            ...(title === undefined ? {} : { title }),
+            date,
+            sectionYear,
+            pageSrc: `/artworks/${destinationRelativePath}`,
+            layout,
+          });
+        } catch (error) {
+          mutationError(error);
+        }
+        try {
+          await store.saveEdit({ sourceRelativePath: sourcePath, destinationRelativePath, nextManifest });
+        } catch (error) {
+          storeError(error);
+        }
         sendJson(response, 200, editorState(await store.readManifest(), options.artbookPreviewUrl));
         return;
       }
