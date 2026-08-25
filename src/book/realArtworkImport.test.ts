@@ -219,7 +219,7 @@ test("2024-05-21 ME keeps its truthful date while staying in the 2023 visual sec
     },
   );
 
-  assert.equal(BOOK_ASSEMBLY_FIXTURE.years.some((section) => section.year === 2024), false);
+  assert.equal(BOOK_ASSEMBLY_FIXTURE.years.some((section) => section.year === 2024), true);
 
   const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
   assert.equal(

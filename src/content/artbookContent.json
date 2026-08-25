@@ -8,7 +8,6 @@
     { "id": "2020-collage-a", "width": 1400, "height": 1600, "date": { "year": 2020 }, "hidden": false, "fixturePlaceholder": true },
     { "id": "2020-collage-b", "width": 1600, "height": 1200, "date": { "year": 2020 }, "hidden": false, "fixturePlaceholder": true },
     { "id": "2020-collage-c", "width": 1200, "height": 1600, "date": { "year": 2020 }, "hidden": false, "fixturePlaceholder": true },
-    { "id": "2022-spread-margin", "width": 2200, "height": 1400, "date": { "year": 2022 }, "hidden": false, "fixturePlaceholder": true },
     {
       "id": "2023-08-13-i-am-me",
       "title": "I AM ME !",
@@ -73,14 +72,6 @@
         }
       ]
     },
-    { "year": 2021, "layouts": [{ "id": "blank", "layout": "blank", "items": [] }] },
-    {
-      "year": 2022,
-      "layouts": [
-        { "id": "spread-margin", "layout": "spread-margin", "items": [{ "artworkId": "2022-spread-margin" }] },
-        { "id": "end-leaf-guard", "layout": "blank", "items": [] }
-      ]
-    },
     {
       "year": 2023,
       "layouts": [
@@ -89,6 +80,9 @@
         { "id": "2023-08-12-new-tomie-full", "layout": "full", "items": [{ "artworkId": "2023-08-12-new-tomie" }] },
         { "id": "2023-06-24-daughter-spread", "layout": "spread-full", "items": [{ "artworkId": "2023-06-24-daughter" }] }
       ]
-    }
+    },
+    { "year": 2024, "layouts": [] },
+    { "year": 2025, "layouts": [] },
+    { "year": 2026, "layouts": [] }
   ]
 }
