@@ -20,7 +20,7 @@ export function createEditorViteConfig(options: EditorViteConfigOptions = {}): I
       host: "127.0.0.1",
       port: 5190,
       strictPort: true,
-      open: "/editor.html",
+      open: false,
     },
   };
 }
