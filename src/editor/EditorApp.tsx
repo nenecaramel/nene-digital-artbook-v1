@@ -56,7 +56,7 @@ type EditArtworkForm = {
   dateDay: string;
   sectionYear: string;
   destinationRelativePath: string;
-  layout: ArtworkLayout;
+  layout: ArtworkLayout | "";
 };
 
 type BlankForm = {
@@ -87,7 +87,7 @@ const emptyEditArtworkForm: EditArtworkForm = {
   dateDay: "",
   sectionYear: "",
   destinationRelativePath: "",
-  layout: "full",
+  layout: "",
 };
 
 const emptyBlankForm: BlankForm = {
@@ -205,7 +205,29 @@ function suggestedYearPath(path: string, sectionYear: string): string {
   return path ? `${sectionYear}/${path}` : "";
 }
 
-function editFormFromArtwork(artwork: EditorState["artworks"][number]): EditArtworkForm {
+function artworkOwners(
+  state: EditorState | null,
+  artworkId: string,
+): Array<{ sectionYear: number; layout: BookLayoutEntry }> {
+  return state?.years.flatMap((section) =>
+    section.layouts.flatMap((layout) =>
+      layout.items.some((item) => item.artworkId === artworkId)
+        ? [{ sectionYear: section.year, layout }]
+        : [],
+    ),
+  ) ?? [];
+}
+
+function editableLayoutForArtwork(state: EditorState | null, artworkId: string): ArtworkLayout | undefined {
+  const owners = artworkOwners(state, artworkId);
+  if (owners.length !== 1 || !isSimpleEditableLayout(owners[0].layout)) return undefined;
+  return owners[0].layout.layout as ArtworkLayout;
+}
+
+function editFormFromArtwork(
+  artwork: EditorState["artworks"][number],
+  layout: ArtworkLayout | "",
+): EditArtworkForm {
   return {
     artworkId: artwork.id,
     title: artwork.title ?? "",
@@ -214,7 +236,7 @@ function editFormFromArtwork(artwork: EditorState["artworks"][number]): EditArtw
     dateDay: artwork.date.day === undefined ? "" : String(artwork.date.day),
     sectionYear: String(artwork.sectionYear ?? artwork.date.year),
     destinationRelativePath: relativeArtworkPath(artwork.pageSrc),
-    layout: "full",
+    layout,
   };
 }
 
@@ -224,6 +246,10 @@ function isSimpleEditableLayout(layout: BookLayoutEntry | undefined): boolean {
     ["full", "single", "spread-full", "spread-margin"].includes(layout.layout) &&
     layout.items.length === 1,
   );
+}
+
+function isArtworkLayout(value: EditArtworkForm["layout"]): value is ArtworkLayout {
+  return value === "full" || value === "single" || value === "spread-full" || value === "spread-margin";
 }
 
 export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi }: EditorAppProps) {
@@ -257,13 +283,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const blankSection = state?.years.find((section) => section.year === blankYear);
   const blankLayouts = blankSection?.layouts ?? [];
   const selectedEditArtwork = artworksById.get(editArtworkForm.artworkId);
-  const editOwners = state?.years.flatMap((section) =>
-    section.layouts.flatMap((layout) =>
-      layout.items.some((item) => item.artworkId === editArtworkForm.artworkId)
-        ? [{ sectionYear: section.year, layout }]
-        : [],
-    ),
-  ) ?? [];
+  const editOwners = artworkOwners(state, editArtworkForm.artworkId);
   const editOwner = editOwners.length === 1 ? editOwners[0] : undefined;
   const editReadOnly = Boolean(selectedEditArtwork && (!editOwner || !isSimpleEditableLayout(editOwner.layout)));
   const busy = status === "analyzing" || status === "saving" || status === "reordering";
@@ -286,7 +306,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         if (firstArtwork) {
           setEditArtworkForm((previous) => previous.artworkId
             ? previous
-            : editFormFromArtwork(firstArtwork));
+            : editFormFromArtwork(firstArtwork, editableLayoutForArtwork(nextState, firstArtwork.id) ?? ""));
         }
         setStatus("ready");
       })
@@ -334,13 +354,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       setEditPathTouched(false);
       return;
     }
-    const owner = state?.years.flatMap((section) => section.layouts
-      .filter((layout) => layout.items.some((item) => item.artworkId === artworkId))
-      .map((layout) => ({ sectionYear: section.year, layout })))[0];
-    setEditArtworkForm({
-      ...editFormFromArtwork(artwork),
-      layout: owner && isSimpleEditableLayout(owner.layout) ? owner.layout.layout as ArtworkLayout : "full",
-    });
+    setEditArtworkForm(editFormFromArtwork(artwork, editableLayoutForArtwork(state, artworkId) ?? ""));
     setEditPathTouched(false);
     setError("");
     setMessage("");
@@ -485,6 +499,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       const dateYear = parseRequiredInteger(editArtworkForm.dateYear, "True date year");
       const month = parseOptionalInteger(editArtworkForm.dateMonth, "True date month");
       const day = parseOptionalInteger(editArtworkForm.dateDay, "True date day");
+      if (!isArtworkLayout(editArtworkForm.layout)) return;
       const input: EditArtworkInput = {
         artworkId: selectedEditArtwork.id,
         ...(editArtworkForm.title ? { title: editArtworkForm.title } : {}),
@@ -503,7 +518,12 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       const nextState = await api.editArtwork(input);
       setState(nextState);
       const nextArtwork = nextState.artworks.find((artwork) => artwork.id === selectedEditArtwork.id);
-      if (nextArtwork) setEditArtworkForm(editFormFromArtwork(nextArtwork));
+      if (nextArtwork) {
+        setEditArtworkForm(editFormFromArtwork(
+          nextArtwork,
+          editableLayoutForArtwork(nextState, nextArtwork.id) ?? "",
+        ));
+      }
       setEditPathTouched(false);
       setMessage("Edited");
       setStatus("ready");
@@ -776,6 +796,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
                 <label className="editor-field-wide">Destination relative path<input name="editDestinationRelativePath" value={editArtworkForm.destinationRelativePath} disabled={busy || editReadOnly} onInput={(event) => updateEditField("destinationRelativePath", event.currentTarget.value)} /></label>
                 <label>Layout
                   <select name="editLayout" value={editArtworkForm.layout} disabled={busy || editReadOnly} onChange={(event) => updateEditField("layout", event.target.value)}>
+                    {editArtworkForm.layout === "" && <option value="" disabled>Read-only</option>}
                     <option value="full">full</option>
                     <option value="single">single</option>
                     <option value="spread-full">spread-full</option>

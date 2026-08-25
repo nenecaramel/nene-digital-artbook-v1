@@ -130,6 +130,19 @@ function createApi(initialState = fixtureState()): {
     },
     async editArtwork(input) {
       calls.editArtwork.push(input as unknown as Record<string, unknown>);
+      const next = structuredClone(current);
+      const artwork = next.artworks.find((item) => item.id === input.artworkId)!;
+      artwork.title = input.title;
+      artwork.date = structuredClone(input.date);
+      artwork.sectionYear = input.sectionYear;
+      for (const section of next.years) {
+        for (const layout of section.layouts) {
+          if (layout.items.some((item) => item.artworkId === input.artworkId)) {
+            layout.layout = input.layout;
+          }
+        }
+      }
+      current = next;
       return structuredClone(current);
     },
     async saveBlank(input) {
@@ -411,6 +424,51 @@ test("editing a simple artwork exposes no id editor and suggests a same-extensio
       destinationRelativePath: "2025/existing.png",
       layout: "full",
     });
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("initial edit selection reflects its existing non-full simple layout", async () => {
+  const state = fixtureState();
+  state.years[0].layouts[0].layout = "spread-full";
+  const setup = createApi(state);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    assert.equal(
+      mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value,
+      "spread-full",
+    );
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("successful non-full edit refresh preserves layout for a later metadata-only save", async () => {
+  const state = fixtureState();
+  state.years[0].layouts[0].layout = "spread-full";
+  const setup = createApi(state);
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")!, "spread-margin");
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "First edit");
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
+
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Metadata only");
+    await act(async () => {
+      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
+    });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    assert.equal(setup.calls.editArtwork.length, 2);
+    assert.equal(setup.calls.editArtwork[0].layout, "spread-margin");
+    assert.equal(setup.calls.editArtwork[1].layout, "spread-margin");
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
   } finally {
     mounted.cleanup();
   }
