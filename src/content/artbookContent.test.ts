@@ -546,9 +546,8 @@ test("imported 2020 batch preserves its current order and corrected image id", (
       items: [{ artworkId: "2023-08-15-img-0232" }],
     },
   ]);
-  assert.equal(
-    ARTBOOK_CONTENT_MANIFEST.artworks.some((artwork) => artwork.id === "i2020-12-17-mg-0228"),
-    false,
+  assert.ok(
+    ARTBOOK_CONTENT_MANIFEST.artworks.find((artwork) => artwork.id === "2020-12-17-img-0228"),
   );
 });
 
