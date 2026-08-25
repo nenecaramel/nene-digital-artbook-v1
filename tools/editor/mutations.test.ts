@@ -9,6 +9,7 @@ import {
   type ManifestArtwork,
 } from "../../src/content/artbookContent";
 import {
+  deleteExistingArtwork,
   applyArtworkEdit,
   applyArtworkImport,
   insertBlankLayout,
@@ -300,6 +301,106 @@ test("editing rejects missing or multiply-owned artworks immutably", () => {
     /one|multiple|owner/i,
   );
   assert.deepEqual(duplicateSource, duplicateSnapshot);
+});
+
+test("deletes a simple artwork and only its owning layout while preserving neighboring blanks", () => {
+  const source = manifestWithLayouts([
+    { id: "delete-layout", layout: "spread-full", artworkId: "delete-me" },
+    { id: "neighbor-blank", layout: "blank" },
+    { id: "keep-layout", layout: "single", artworkId: "keep-me" },
+  ]);
+  const snapshot = structuredClone(source);
+
+  const result = deleteExistingArtwork(source, { artworkId: "delete-me" });
+
+  assert.deepEqual(result.artworks.map((artwork) => artwork.id), ["keep-me"]);
+  assert.deepEqual(result.years[0].layouts.map((layout) => layout.id), ["neighbor-blank", "keep-layout"]);
+  assert.equal(result.years[0].layouts[0].layout, "blank");
+  assert.deepEqual(source, snapshot);
+  assert.doesNotThrow(() => compileManifest(result));
+});
+
+test("deleting the only artwork keeps its YearSection as an empty section", () => {
+  const source = manifestWithLayouts([{ id: "only-layout", layout: "full", artworkId: "only" }]);
+
+  const result = deleteExistingArtwork(source, { artworkId: "only" });
+
+  assert.deepEqual(result.artworks, []);
+  assert.deepEqual(result.years, [{ year: 2023, layouts: [] }]);
+  assert.doesNotThrow(() => compileManifest(result));
+});
+
+test("deletion rejects missing, zero-owned, multiply-owned, multi-item, complex, and invalid-path artworks immutably", () => {
+  const cases: Array<{ name: string; manifest: ArtbookContentManifest; artworkId: string; error: RegExp }> = [
+    {
+      name: "missing",
+      manifest: manifestWithLayouts([{ id: "layout", layout: "full", artworkId: "present" }]),
+      artworkId: "missing",
+      error: /does not exist/i,
+    },
+    {
+      name: "zero-owned",
+      manifest: { artworks: [artwork("orphan")], years: [{ year: 2023, layouts: [] }] },
+      artworkId: "orphan",
+      error: /owning layout/i,
+    },
+    {
+      name: "multiply-owned",
+      manifest: manifestWithLayouts([
+        { id: "first", layout: "full", artworkId: "duplicate" },
+        { id: "second", layout: "single", artworkId: "duplicate" },
+      ]),
+      artworkId: "duplicate",
+      error: /exactly one|multiple/i,
+    },
+    {
+      name: "multi-item",
+      manifest: {
+        artworks: [artwork("multi-a"), artwork("multi-b")],
+        years: [{
+          year: 2023,
+          layouts: [{ id: "multi", layout: "feature-pair", items: [
+            { artworkId: "multi-a", placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain" } },
+            { artworkId: "multi-b", placement: { x: 0.5, y: 0.5, width: 0.4, height: 0.4, fit: "contain" } },
+          ] }],
+        }],
+      },
+      artworkId: "multi-a",
+      error: /complex|read-only|simple/i,
+    },
+    {
+      name: "complex",
+      manifest: {
+        artworks: [artwork("complex")],
+        years: [{ year: 2023, layouts: [{
+          id: "complex-layout",
+          layout: "collage",
+          items: [{ artworkId: "complex", placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain", rotationDeg: 0 } }],
+        }] }],
+      },
+      artworkId: "complex",
+      error: /complex|read-only|simple/i,
+    },
+  ];
+
+  for (const current of cases) {
+    const snapshot = structuredClone(current.manifest);
+    assert.throws(
+      () => deleteExistingArtwork(current.manifest, { artworkId: current.artworkId }),
+      current.error,
+      current.name,
+    );
+    assert.deepEqual(current.manifest, snapshot, current.name);
+  }
+
+  const invalidPath = manifestWithLayouts([{ id: "invalid-path-layout", layout: "full", artworkId: "invalid-path" }]);
+  invalidPath.artworks[0].pageSrc = "/tmp/invalid-path.png";
+  const invalidSnapshot = structuredClone(invalidPath);
+  assert.throws(
+    () => deleteExistingArtwork(invalidPath, { artworkId: "invalid-path" }),
+    /artworks|path|relative/i,
+  );
+  assert.deepEqual(invalidPath, invalidSnapshot);
 });
 
 test("right-of verifies canonical left/right pages and one visible anchor", () => {

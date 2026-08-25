@@ -337,6 +337,85 @@ test("manifest write failure rolls back only the new final asset and keeps stagi
   });
 });
 
+test("deleteAsset removes the exact source asset only after validating the next manifest", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    const sourceBytes = Buffer.from(PNG_1X1);
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, sourceBytes);
+    const nextManifest = baseManifest();
+    nextManifest.artworks = [];
+    nextManifest.years[0].layouts = [];
+
+    await store.deleteAsset({
+      sourceRelativePath: "2023/existing.png",
+      nextManifest,
+    });
+
+    await assert.rejects(access(sourcePath));
+    assert.deepEqual(await store.readManifest(), nextManifest);
+  });
+});
+
+test("deleteAsset restores exact bytes and leaves the manifest unchanged when the atomic write fails", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    const sourceBytes = Buffer.from(PNG_1X1);
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, sourceBytes);
+    const manifestDirectory = join(repoRoot, "src/content");
+    const manifestPath = join(manifestDirectory, "artbookContent.json");
+    const originalManifestBytes = await readFile(manifestPath);
+    const nextManifest = baseManifest();
+    nextManifest.artworks = [];
+    nextManifest.years[0].layouts = [];
+
+    await chmod(manifestDirectory, 0o555);
+    try {
+      await assert.rejects(
+        store.deleteAsset({
+          sourceRelativePath: "2023/existing.png",
+          nextManifest,
+        }),
+        /manifest|write|permission|read-only/i,
+      );
+    } finally {
+      await chmod(manifestDirectory, 0o755);
+    }
+
+    assert.deepEqual(await readFile(sourcePath), sourceBytes);
+    assert.deepEqual(await readFile(manifestPath), originalManifestBytes);
+    assert.deepEqual(await readdir(join(repoRoot, ".artbook-editor/rollback")).catch(() => []), []);
+  });
+});
+
+test("deleteAsset validates the manifest and source path before touching the asset", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const store = createManifestStore(repoRoot);
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    await mkdir(dirname(sourcePath), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    const originalManifestBytes = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const invalidManifest = baseManifest();
+    invalidManifest.years[0].layouts[0].items = [{ artworkId: "missing" }];
+
+    await assert.rejects(
+      store.deleteAsset({ sourceRelativePath: "2023/existing.png", nextManifest: invalidManifest }),
+      /missing artwork|layout/i,
+    );
+    assert.deepEqual(await readFile(sourcePath), Buffer.from(PNG_1X1));
+    assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifestBytes);
+
+    await assert.rejects(
+      store.deleteAsset({ sourceRelativePath: "../existing.png", nextManifest: baseManifest() }),
+      /source|path|artworks|relative/i,
+    );
+    assert.deepEqual(await readFile(sourcePath), Buffer.from(PNG_1X1));
+  });
+});
+
 test("invalid manifest is rejected before any asset or manifest write", async () => {
   await withTempRepo(async (repoRoot) => {
     const store = createManifestStore(repoRoot);

@@ -51,6 +51,10 @@ export type EditArtworkInput = {
   layout: ArtworkLayout;
 };
 
+export type DeleteArtworkInput = {
+  artworkId: string;
+};
+
 export type ReorderInput = {
   sectionYear: number;
   layoutId: string;
@@ -62,6 +66,7 @@ export type EditorApi = {
   analyzeArtwork: (file: File) => Promise<AnalyzeResult>;
   saveArtwork: (input: SaveArtworkInput) => Promise<EditorState>;
   editArtwork: (input: EditArtworkInput) => Promise<EditorState>;
+  deleteArtwork: (input: DeleteArtworkInput) => Promise<EditorState>;
   saveBlank: (input: SaveBlankInput) => Promise<EditorState>;
   reorderArtwork: (input: ReorderInput) => Promise<EditorState>;
 };
@@ -111,6 +116,8 @@ export const editorApi: EditorApi = {
 
   editArtwork: (input) => jsonRequest<EditorState>("/api/editor/edit", input),
 
+  deleteArtwork: (input) => jsonRequest<EditorState>("/api/editor/delete", input),
+
   saveBlank: (input) => jsonRequest<EditorState>("/api/editor/save", input),
 
   reorderArtwork: (input) => jsonRequest<EditorState>("/api/editor/reorder", input),
@@ -121,6 +128,7 @@ export const {
   analyzeArtwork,
   saveArtwork,
   editArtwork,
+  deleteArtwork,
   saveBlank,
   reorderArtwork,
 } = editorApi;

@@ -35,6 +35,10 @@ type ManifestStore = {
     destinationRelativePath: string;
     nextManifest: ArtbookContentManifest;
   }): Promise<void>;
+  deleteAsset(args: {
+    sourceRelativePath: string;
+    nextManifest: ArtbookContentManifest;
+  }): Promise<void>;
   writeManifest(nextManifest: ArtbookContentManifest): Promise<void>;
 };
 
@@ -112,10 +116,16 @@ async function exists(path: string): Promise<boolean> {
 export function createManifestStore(repoRoot: string): ManifestStore {
   const root = resolve(repoRoot);
   const stagingRoot = resolve(root, ".artbook-editor/staging");
+  const rollbackRoot = resolve(root, ".artbook-editor/rollback");
   const artworkRoot = resolve(root, "public/artworks");
   const manifestPath = resolve(root, "src/content/artbookContent.json");
 
-  if (!isWithin(root, stagingRoot) || !isWithin(root, artworkRoot) || !isWithin(root, manifestPath)) {
+  if (
+    !isWithin(root, stagingRoot) ||
+    !isWithin(root, rollbackRoot) ||
+    !isWithin(root, artworkRoot) ||
+    !isWithin(root, manifestPath)
+  ) {
     throw new Error("Manifest store paths must remain inside repoRoot");
   }
 
@@ -235,5 +245,39 @@ export function createManifestStore(repoRoot: string): ManifestStore {
     }
   };
 
-  return { readManifest, stageImage, saveImport, saveEdit, writeManifest };
+  const deleteAsset = async (args: {
+    sourceRelativePath: string;
+    nextManifest: ArtbookContentManifest;
+  }): Promise<void> => {
+    validateManifest(args.nextManifest);
+    const sourcePath = assertArtworkPath(artworkRoot, args.sourceRelativePath, "Source");
+    const sourceBytes = await readFile(sourcePath);
+    const sourceHash = sha256(sourceBytes);
+    const rollbackPath = resolve(rollbackRoot, randomUUID());
+    if (!isWithin(root, rollbackPath) || !isWithin(rollbackRoot, rollbackPath)) {
+      throw new Error("Rollback artwork path escapes repoRoot");
+    }
+
+    await mkdir(rollbackRoot, { recursive: true });
+    let moved = false;
+    try {
+      await rename(sourcePath, rollbackPath);
+      moved = true;
+
+      const retainedBytes = await readFile(rollbackPath);
+      if (retainedBytes.byteLength !== sourceBytes.byteLength || sha256(retainedBytes) !== sourceHash) {
+        throw new Error("Rollback artwork bytes do not match the source bytes");
+      }
+
+      await writeManifest(args.nextManifest);
+      await unlink(rollbackPath).catch(() => undefined);
+    } catch (error) {
+      if (moved) {
+        await rename(rollbackPath, sourcePath).catch(() => undefined);
+      }
+      throw error;
+    }
+  };
+
+  return { readManifest, stageImage, saveImport, saveEdit, deleteAsset, writeManifest };
 }

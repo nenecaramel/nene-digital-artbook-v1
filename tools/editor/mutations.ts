@@ -416,6 +416,52 @@ export function applyArtworkEdit(
   return proposed;
 }
 
+export function deleteExistingArtwork(
+  manifest: ArtbookContentManifest,
+  input: { artworkId: string },
+): ArtbookContentManifest {
+  const artworkIndex = manifest.artworks.findIndex((artwork) => artwork.id === input.artworkId);
+  if (artworkIndex === -1) {
+    throw new Error(`Artwork ${input.artworkId} does not exist`);
+  }
+
+  const artwork = manifest.artworks[artworkIndex];
+  const relativePageSrc = typeof artwork.pageSrc === "string" && artwork.pageSrc.startsWith("/artworks/")
+    ? artwork.pageSrc.slice("/artworks/".length)
+    : "";
+  if (
+    !relativePageSrc ||
+    relativePageSrc.includes("\\") ||
+    relativePageSrc.includes("\0") ||
+    relativePageSrc.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
+  ) {
+    throw new Error(`Artwork ${input.artworkId} has an invalid asset path`);
+  }
+
+  const owners = manifest.years.flatMap((section, sectionIndex) =>
+    section.layouts.flatMap((layout, layoutIndex) =>
+      layout.items.some((item) => item.artworkId === input.artworkId)
+        ? [{ sectionIndex, layoutIndex, layout }]
+        : [],
+    ),
+  );
+  if (owners.length === 0) {
+    throw new Error(`Artwork ${input.artworkId} has no owning layout`);
+  }
+  if (owners.length !== 1) {
+    throw new Error(`Artwork ${input.artworkId} must have exactly one owning layout`);
+  }
+
+  const owner = owners[0];
+  assertEditableArtworkLayout(owner.layout);
+
+  const proposed = cloneManifest(manifest);
+  proposed.artworks.splice(artworkIndex, 1);
+  proposed.years[owner.sectionIndex].layouts.splice(owner.layoutIndex, 1);
+  compileManifest(proposed);
+  return proposed;
+}
+
 export function reorderLayout(
   manifest: ArtbookContentManifest,
   input: { sectionYear: number; layoutId: string; targetIndex: number },

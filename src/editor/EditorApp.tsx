@@ -260,6 +260,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const [artworkForm, setArtworkForm] = useState<ArtworkForm>(emptyArtworkForm);
   const [editArtworkForm, setEditArtworkForm] = useState<EditArtworkForm>(emptyEditArtworkForm);
   const [editPathTouched, setEditPathTouched] = useState(false);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
   const [blankForm, setBlankForm] = useState<BlankForm>(emptyBlankForm);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
@@ -348,6 +349,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   function selectEditArtwork(artworkId: string): void {
+    setDeleteConfirmationOpen(false);
     const artwork = artworksById.get(artworkId);
     if (!artwork) {
       setEditArtworkForm(emptyEditArtworkForm);
@@ -529,6 +531,36 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       setStatus("ready");
     } catch (editError) {
       setError(errorMessage(editError));
+      setStatus("ready");
+    }
+  }
+
+  function requestDeleteArtwork(): void {
+    if (busy || !selectedEditArtwork || editReadOnly) return;
+    setDeleteConfirmationOpen(true);
+    setError("");
+    setMessage("");
+  }
+
+  async function handleDeleteArtwork(): Promise<void> {
+    if (busy || !selectedEditArtwork || editReadOnly) return;
+    try {
+      setStatus("saving");
+      setError("");
+      setMessage("");
+      const deletedArtworkId = selectedEditArtwork.id;
+      const nextState = await api.deleteArtwork({ artworkId: deletedArtworkId });
+      setState(nextState);
+      const nextArtwork = nextState.artworks[0];
+      setEditArtworkForm(nextArtwork
+        ? editFormFromArtwork(nextArtwork, editableLayoutForArtwork(nextState, nextArtwork.id) ?? "")
+        : emptyEditArtworkForm);
+      setEditPathTouched(false);
+      setDeleteConfirmationOpen(false);
+      setMessage("Deleted");
+      setStatus("ready");
+    } catch (deleteError) {
+      setError(errorMessage(deleteError));
       setStatus("ready");
     }
   }
@@ -817,6 +849,22 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
               <button className="editor-primary-button" data-testid="edit-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={() => void handleSaveEdit()}>
                 Save artwork changes
               </button>
+              <button className="editor-secondary-button" data-testid="delete-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={requestDeleteArtwork}>
+                Delete artwork
+              </button>
+              {deleteConfirmationOpen && selectedEditArtwork && (
+                <div className="editor-delete-confirmation" data-testid="delete-confirmation" role="alertdialog" aria-label="Confirm artwork deletion">
+                  <p>
+                    Delete “{artworkTitle(selectedEditArtwork, selectedEditArtwork.id)}” ({selectedEditArtwork.id}) and asset {relativeArtworkPath(selectedEditArtwork.pageSrc)}?
+                  </p>
+                  <button className="editor-primary-button" data-testid="confirm-delete-artwork" type="button" disabled={busy || editReadOnly} onClick={() => void handleDeleteArtwork()}>
+                    Confirm delete artwork
+                  </button>
+                  <button className="editor-secondary-button" data-testid="cancel-delete-artwork" type="button" disabled={busy} onClick={() => setDeleteConfirmationOpen(false)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             <p>No existing artworks are available.</p>

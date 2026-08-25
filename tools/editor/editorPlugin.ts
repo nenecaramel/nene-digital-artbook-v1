@@ -8,6 +8,7 @@ import {
 import {
   applyArtworkEdit,
   applyArtworkImport,
+  deleteExistingArtwork,
   insertBlankLayout,
   reorderLayout,
   type InsertIntent,
@@ -264,6 +265,9 @@ function mutationError(error: unknown): never {
 
 function storeError(error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
+  if (/ENOENT|no such file|missing asset|asset does not exist/i.test(message)) {
+    throw new EditorHttpError(404, "Artwork asset does not exist");
+  }
   if (/destination already exists/i.test(message)) {
     throw new EditorHttpError(409, message);
   }
@@ -437,6 +441,30 @@ export function createEditorApiHandler(options: EditorApiOptions) {
         }
         try {
           await store.saveEdit({ sourceRelativePath: sourcePath, destinationRelativePath, nextManifest });
+        } catch (error) {
+          storeError(error);
+        }
+        sendJson(response, 200, editorState(await store.readManifest(), options.artbookPreviewUrl));
+        return;
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/editor/delete") {
+        const body = await readJson(request);
+        const artworkId = requireString(body, "artworkId");
+        const current = await store.readManifest();
+        const existingArtwork = current.artworks.find((artwork) => artwork.id === artworkId);
+        if (!existingArtwork) {
+          throw new EditorHttpError(404, `Artwork ${artworkId} does not exist`);
+        }
+        const sourcePath = sourceRelativePath(existingArtwork.pageSrc);
+        let nextManifest: ArtbookContentManifest;
+        try {
+          nextManifest = deleteExistingArtwork(current, { artworkId });
+        } catch (error) {
+          mutationError(error);
+        }
+        try {
+          await store.deleteAsset({ sourceRelativePath: sourcePath, nextManifest });
         } catch (error) {
           storeError(error);
         }

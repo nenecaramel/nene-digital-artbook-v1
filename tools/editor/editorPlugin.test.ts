@@ -521,6 +521,75 @@ test("edit destination collisions return 409 without changing the source or mani
   });
 });
 
+test("delete endpoint removes only the selected simple artwork, layout, and server-derived asset", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const sourcePath = join(repoRoot, "public/artworks/2023/existing.png");
+    await mkdir(join(repoRoot, "public/artworks/2023"), { recursive: true });
+    await writeFile(sourcePath, PNG_1X1);
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ artworkId: "existing", sourceRelativePath: "/tmp/forged.png" }),
+      });
+      assert.equal(response.status, 200);
+      const manifest = jsonBody(response).manifest;
+      assert.equal(manifest.artworks.some((artwork: any) => artwork.id === "existing"), false);
+      assert.deepEqual(manifest.years[0].layouts.map((layout: any) => layout.id), ["tail-layout"]);
+      await assert.rejects(stat(sourcePath));
+    } finally {
+      await stopApi(server);
+    }
+  });
+});
+
+test("delete endpoint rejects missing assets and complex artworks without writing", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const missingAsset = await requestApi(port, "/api/editor/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ artworkId: "existing" }),
+      });
+      assert.equal(missingAsset.status, 404);
+      assert.equal(typeof jsonBody(missingAsset).error, "string");
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+    } finally {
+      await stopApi(server);
+    }
+  });
+
+  await withTempRepo(async (repoRoot) => {
+    const manifest = complexManifest();
+    await writeFile(
+      join(repoRoot, "src/content/artbookContent.json"),
+      `${JSON.stringify(manifest, null, 2)}\n`,
+      "utf8",
+    );
+    const complexPath = join(repoRoot, "public/artworks/2023/complex-main.png");
+    await mkdir(join(repoRoot, "public/artworks/2023"), { recursive: true });
+    await writeFile(complexPath, PNG_1X1);
+    const originalManifest = await readFile(join(repoRoot, "src/content/artbookContent.json"));
+    const { server, port } = await startApi(repoRoot);
+    try {
+      const response = await requestApi(port, "/api/editor/delete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ artworkId: "complex-main" }),
+      });
+      assert.equal(response.status, 400);
+      assert.match(String(jsonBody(response).error), /complex|read-only|simple/i);
+      assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
+      assert.deepEqual(await readFile(complexPath), Buffer.from(PNG_1X1));
+    } finally {
+      await stopApi(server);
+    }
+  });
+});
+
 test("standalone blank save creates an empty layout without an upload token", async () => {
   await withTempRepo(async (repoRoot) => {
     const { server, port } = await startApi(repoRoot);
