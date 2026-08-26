@@ -84,8 +84,9 @@ test("#10 preserves the full END flipping leaf and extends only the bottom insid
   assert.match(adapter, /applyTerminalBackCoverBottomClip/);
   assert.match(
     adapter,
-    /applyTerminalBackCoverBottomClip\(\s*render\.bottomPage,\s*pageWidth,\s*visibleTerminalTabBand\(render\.flippingPage\),\s*\)/s,
+    /applyTerminalBackCoverBottomClip\(\s*render\.bottomPage,\s*pageWidth,\s*terminalParkedFinalTabBand\(host,\s*flippingElement,\s*TAB_VISUAL_HEIGHT\),\s*\)/s,
   );
+  assert.doesNotMatch(adapter, /visibleTerminalTabBand/);
   assert.doesNotMatch(adapter, /applyTerminalBackCoverBottomClip\(\s*render\.flippingPage/);
   assert.match(adapter, /element\.dataset\.role\s*!==\s*"back-cover-inner"/);
 });
