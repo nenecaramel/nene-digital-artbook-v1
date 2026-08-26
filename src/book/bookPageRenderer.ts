@@ -8,8 +8,6 @@ import type {
 import { resolveLayoutArtworkRects, sliceSpreadRectForPage } from "./layoutRenderer";
 import type { EnginePageDescriptor } from "./types";
 
-const COVER_STICKER_URL = "/nene-cover-sticker.png?v=20260826";
-
 type BookLookup = {
   artworkById: Map<string, Artwork>;
   layoutByKey: Map<string, BookLayoutEntry>;
@@ -34,16 +32,12 @@ function appendSpan(surface: HTMLElement, className: string, text: string): HTML
   return node;
 }
 
-function appendCoverSticker(surface: HTMLElement): HTMLImageElement {
-  const image = surface.ownerDocument.createElement("img");
-  image.className = "page-cover-sticker";
-  image.src = COVER_STICKER_URL;
-  image.addEventListener("error", () => image.removeAttribute("src"), { once: true });
-  image.alt = "";
-  image.draggable = false;
-  image.setAttribute("aria-hidden", "true");
-  surface.append(image);
-  return image;
+function appendCoverSticker(surface: HTMLElement): HTMLElement {
+  const sticker = surface.ownerDocument.createElement("span");
+  sticker.className = "page-cover-sticker";
+  sticker.setAttribute("aria-hidden", "true");
+  surface.append(sticker);
+  return sticker;
 }
 
 function formatIndexPageNumber(value: number): string {
