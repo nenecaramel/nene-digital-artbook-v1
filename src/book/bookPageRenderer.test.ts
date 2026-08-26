@@ -78,3 +78,20 @@ test("layout descriptors preserve segment identity and artwork remains image-loc
   assert.equal(image.closest(".artwork-placement")?.getAttribute("data-coordinate-space"), "spread");
   rendered.dom.window.close();
 });
+
+test("layout artwork prefers a display derivative and falls back to its original source", () => {
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
+  const descriptor = descriptors.find((page) => page.id === "layout:2023:2023-08-13-i-am-me-spread:left");
+  assert.ok(descriptor);
+
+  const rendered = renderDescriptorSurface(descriptor);
+  const image = rendered.surface.querySelector<HTMLImageElement>("img.artwork-image");
+  assert.ok(image);
+  assert.equal(image.getAttribute("src"), "/artworks-display/2023/2023-08-13-i-am-me.png");
+  assert.equal(image.dataset.originalSrc, "/artworks/2023/2023-08-13-i-am-me.png");
+
+  image.dispatchEvent(new rendered.dom.window.Event("error"));
+  assert.equal(image.getAttribute("src"), "/artworks/2023/2023-08-13-i-am-me.png");
+  rendered.dom.window.close();
+});
