@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 const rendererSource = readFileSync(new URL("./book/bookPageRenderer.ts", import.meta.url), "utf8");
+const shellProxySource = readFileSync(new URL("./shellTabProxy.ts", import.meta.url), "utf8");
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const coverCssUrl = new URL("./coverPersonalization.css", import.meta.url);
 const coverCss = existsSync(coverCssUrl) ? readFileSync(coverCssUrl, "utf8") : "";
@@ -60,7 +61,7 @@ test("real cover and reset shell use the same slightly smaller sticker", () => {
   assert.doesNotMatch(coverCss + microCss, /nene-cover-sticker\.png/);
 });
 
-test("cover title keeps its approved position and darker color with a tiny size increase on both cover renderers", () => {
+test("reset shell normalizes its title to the same real NENE ARTBOOK text and skin", () => {
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
@@ -68,8 +69,23 @@ test("cover title keeps its approved position and darker color with a tiny size 
   );
   assert.match(microCss, /\.page-cover-title\s*\{[^}]*font-size:\s*36px/s);
   assert.match(
-    microCss,
-    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*font-size:\s*36px/s,
+    shellProxySource,
+    /title\.textContent\s*=\s*"NENE ARTBOOK"/,
   );
-  assert.doesNotMatch(coverCss + microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
+  assert.match(
+    microCss,
+    /\.closed-shell__face--front \.page-cover-title\s*\{[^}]*font-size:\s*36px/s,
+  );
+  assert.match(
+    microCss,
+    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*none/s,
+  );
+  assert.doesNotMatch(microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
+});
+
+test("reset shell title synchronization is idempotent under MutationObserver", () => {
+  assert.match(
+    shellProxySource,
+    /if \(title && title\.textContent !== "NENE ARTBOOK"\)\s*title\.textContent = "NENE ARTBOOK"/,
+  );
 });

@@ -11,6 +11,7 @@ import "./fiveFixes.css";
 import "./coverPersonalization.css";
 import "./coverMicroTuning.css";
 import "./innerPageHandwriting.css";
+import "./indexTabPersonalization.css";
 
 const rootElement = document.getElementById("root")!;
 

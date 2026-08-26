@@ -1,0 +1,72 @@
+@import url("https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap");
+
+/* Tab skin only. Geometry, ownership, hit targets, clipping, shadows and
+   physical tab material stay owned by the frozen assembly/UI layers. */
+.physical-tab__visual {
+  font-family: "Patrick Hand", cursive;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(52, 48, 45, .88);
+  letter-spacing: .01em;
+  font-synthesis: none;
+}
+
+.physical-tab[data-active="true"] .physical-tab__visual {
+  font-weight: 400;
+}
+
+.physical-tab[data-tab-kind="index"] .physical-tab__visual {
+  background: #D8D9F0;
+}
+
+.physical-tab[data-year="2020"] .physical-tab__visual {
+  background: #F4F4F2;
+}
+
+.physical-tab[data-year="2023"] .physical-tab__visual {
+  background: #CFE1F3;
+}
+
+.physical-tab[data-year="2024"] .physical-tab__visual {
+  background: #D1E8E3;
+}
+
+.physical-tab[data-year="2025"] .physical-tab__visual {
+  background: #F4F4F2;
+}
+
+.physical-tab[data-year="2026"] .physical-tab__visual {
+  background: #D8D9F0;
+}
+
+.physical-tab[data-tab-kind="final"] .physical-tab__visual {
+  background: #CFE1F3;
+}
+
+.closed-shell-tab-leaf[data-tab-kind="index"] .closed-shell-tab-face {
+  background: #D8D9F0;
+}
+
+.closed-shell-tab-leaf[data-year="2020"] .closed-shell-tab-face {
+  background: #F4F4F2;
+}
+
+.closed-shell-tab-leaf[data-year="2023"] .closed-shell-tab-face {
+  background: #CFE1F3;
+}
+
+.closed-shell-tab-leaf[data-year="2024"] .closed-shell-tab-face {
+  background: #D1E8E3;
+}
+
+.closed-shell-tab-leaf[data-year="2025"] .closed-shell-tab-face {
+  background: #F4F4F2;
+}
+
+.closed-shell-tab-leaf[data-year="2026"] .closed-shell-tab-face {
+  background: #D8D9F0;
+}
+
+.closed-shell-tab-leaf[data-tab-kind="final"] .closed-shell-tab-face {
+  background: #CFE1F3;
+}

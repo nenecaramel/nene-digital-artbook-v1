@@ -1,7 +1,14 @@
 import * as pageFlipModule from "page-flip";
 import { buildPhysicalLeafFrameClip, type LeafClipRole } from "./physicalLeafClip";
-import { syncPhysicalTabFacesForFrame, type PhysicalTabFramePoint } from "./physicalTabFrameSync";
-import { buildTerminalBackCoverBottomClip } from "./terminalBackCoverClip";
+import {
+  syncPhysicalTabFacesForFrame,
+  terminalParkedFinalTabBand,
+  type PhysicalTabFramePoint,
+} from "./physicalTabFrameSync";
+import {
+  buildTerminalBackCoverBottomClip,
+  type TerminalTabBand,
+} from "./terminalBackCoverClip";
 import type {
   AdapterFlipEvent,
   AdapterStateEvent,
@@ -116,13 +123,20 @@ function applyPhysicalLeafFrameClip(
 function applyTerminalBackCoverBottomClip(
   page: PhysicalLeafPage | null,
   pageWidth: number,
+  visibleTabBand: TerminalTabBand | null,
 ): void {
   if (!page) return;
   const element = page.getElement();
   if (element.dataset.role !== "back-cover-inner") return;
 
   const originalClip = element.style.clipPath;
-  const clip = buildTerminalBackCoverBottomClip(originalClip, pageWidth);
+  const clip = buildTerminalBackCoverBottomClip(
+    originalClip,
+    pageWidth,
+    undefined,
+    undefined,
+    visibleTabBand,
+  );
   if (clip === originalClip) return;
 
   element.style.clipPath = clip;
@@ -148,9 +162,10 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
     originalDrawFrame();
     const calculation = flipController.getCalculation();
     const pageWidth = render.getRect().pageWidth;
+    const flippingElement = render.flippingPage?.getElement() ?? null;
 
     syncPhysicalTabFacesForFrame(host, {
-      flipping: render.flippingPage?.getElement() ?? null,
+      flipping: flippingElement,
       bottom: render.bottomPage?.getElement() ?? null,
       flippingRevealArea: validRevealArea(calculation),
       pageWidth,
@@ -163,10 +178,16 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
     applyPhysicalLeafFrameClip(render.flippingPage, "flipping", pageWidth);
     applyPhysicalLeafFrameClip(render.bottomPage, "bottom", pageWidth);
 
-    // #10 is independent of the tab handoff above. Preserve PageFlip's exact
-    // END moving-leaf polygon and extend only the bottom inside back cover with
-    // its physical fore-edge outside the 720px paper width.
-    applyTerminalBackCoverBottomClip(render.bottomPage, pageWidth);
+    // Preserve PageFlip's exact END moving-leaf polygon. The only terminal
+    // exception is before fold handoff, when the visible END winner is still
+    // the parked right recto underneath the bottom hard-cover fore-edge. Clear
+    // that 30px band only for that static winner; once the moving face wins,
+    // restore the complete 28px fore-edge immediately.
+    applyTerminalBackCoverBottomClip(
+      render.bottomPage,
+      pageWidth,
+      terminalParkedFinalTabBand(host, flippingElement, TAB_VISUAL_HEIGHT),
+    );
   };
 }
 

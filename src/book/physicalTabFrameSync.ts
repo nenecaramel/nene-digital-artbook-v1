@@ -10,6 +10,11 @@ export type PhysicalTabFrameRoles = {
   pageWidth?: number;
 };
 
+export type PhysicalTabBand = {
+  centerY: number;
+  height: number;
+};
+
 const FRAME_VISIBILITY_ATTR = "data-tab-frame-visibility";
 const EPSILON = 0.001;
 
@@ -118,6 +123,26 @@ function settledSimpleWinner(tabs: readonly HTMLElement[]): HTMLElement | null {
     );
   });
   return settled.length === 1 ? settled[0] : null;
+}
+
+export function terminalParkedFinalTabBand(
+  host: HTMLElement,
+  flippingOwner: HTMLElement | null,
+  visualHeight: number,
+): PhysicalTabBand | null {
+  if (!Number.isFinite(visualHeight) || visualHeight <= 0) return null;
+
+  const winner = host.querySelector<HTMLElement>(
+    `.physical-tab[data-tab-kind="final"][data-side="right"][${FRAME_VISIBILITY_ATTR}="visible"]`,
+  );
+  if (!winner) return null;
+
+  const owner = winner.closest<HTMLElement>(".book-page");
+  if (!owner || owner === flippingOwner) return null;
+
+  const centerY = cssNumber(winner, "--tab-center-y");
+  if (centerY === null) return null;
+  return { centerY, height: visualHeight };
 }
 
 export function syncPhysicalTabFacesForFrame(

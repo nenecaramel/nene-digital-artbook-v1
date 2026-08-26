@@ -75,6 +75,7 @@ function createShellTabLeaf(shell: HTMLElement, tab: PhysicalTab): HTMLElement {
   leaf.className = "closed-shell-tab-leaf";
   leaf.dataset.tabId = tab.id;
   leaf.dataset.tabKind = tab.kind;
+  if (tab.year !== null) leaf.dataset.year = String(tab.year);
   leaf.dataset.rectoCanonicalPageNumber = String(tab.rectoCanonicalPageNumber);
   leaf.dataset.versoCanonicalPageNumber = String(tab.versoCanonicalPageNumber);
   leaf.dataset.shellDepth = depth.toFixed(4);
@@ -98,7 +99,15 @@ function createShellTabLeaf(shell: HTMLElement, tab: PhysicalTab): HTMLElement {
   return leaf;
 }
 
+function syncShellCoverTitle(shell: HTMLElement): void {
+  const title = shell.querySelector<HTMLElement>(
+    ".closed-shell__face--front .page-cover-title",
+  );
+  if (title && title.textContent !== "NENE ARTBOOK") title.textContent = "NENE ARTBOOK";
+}
+
 function ensureShellTabs(shell: HTMLElement): void {
+  syncShellCoverTitle(shell);
   if (shell.querySelector(":scope > .closed-shell__tab-stack")) return;
 
   const stack = shell.ownerDocument.createElement("div");

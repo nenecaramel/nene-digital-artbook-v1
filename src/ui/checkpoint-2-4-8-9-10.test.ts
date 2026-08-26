@@ -82,7 +82,11 @@ test("#10 preserves the full END flipping leaf and extends only the bottom insid
     /\.book-frame--open-spread \.book-page--back-cover-inner\[style\*="clip-path: polygon"\][\s\S]*clip-path:\s*inset\([^}]*!important/,
   );
   assert.match(adapter, /applyTerminalBackCoverBottomClip/);
-  assert.match(adapter, /applyTerminalBackCoverBottomClip\(render\.bottomPage,\s*pageWidth\)/);
-  assert.doesNotMatch(adapter, /applyTerminalBackCoverBottomClip\(render\.flippingPage/);
+  assert.match(
+    adapter,
+    /applyTerminalBackCoverBottomClip\(\s*render\.bottomPage,\s*pageWidth,\s*terminalParkedFinalTabBand\(host,\s*flippingElement,\s*TAB_VISUAL_HEIGHT\),\s*\)/s,
+  );
+  assert.doesNotMatch(adapter, /visibleTerminalTabBand/);
+  assert.doesNotMatch(adapter, /applyTerminalBackCoverBottomClip\(\s*render\.flippingPage/);
   assert.match(adapter, /element\.dataset\.role\s*!==\s*"back-cover-inner"/);
 });
