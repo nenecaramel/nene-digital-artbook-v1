@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "editor": "tsx scripts/editor.ts",
+    "artworks:display": "zsh scripts/generate-display-artworks.sh",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "tsx --test src/*.test.ts src/**/*.test.ts tools/editor/*.test.ts",
