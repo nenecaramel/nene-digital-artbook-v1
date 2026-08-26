@@ -1,0 +1,68 @@
+@import url("https://fonts.googleapis.com/css2?family=Oswald:wght@650&display=swap");
+
+/* Cover-only personalization. This layer intentionally does not own paper,
+   PageFlip, tab geometry/ownership, navigation, clipping, or book shadows. */
+
+.page-cover-title {
+  position: absolute;
+  top: 84px;
+  right: 54px;
+  left: auto;
+  width: auto;
+  margin: 0;
+  font-family: "Oswald", sans-serif;
+  font-weight: 650;
+  color: #75505a;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: .055em;
+  text-align: left;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: nowrap;
+}
+
+.page-cover-sticker {
+  position: absolute;
+  top: 246px;
+  left: 188px;
+  display: block;
+  width: 222px;
+  height: auto;
+  transform: rotate(1.25deg);
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* The reset shell is the existing physical-cover proxy used by the 180°
+   return animation. Re-skin only its legacy cover-content nodes so the proxy
+   presents the same personalized front without changing the animation DOM. */
+.closed-shell__face--front .page-cover-title {
+  font-size: 0;
+}
+
+.closed-shell__face--front .page-cover-title::after {
+  content: "NENE ARTBOOK";
+  font-size: 34px;
+}
+
+.closed-shell__face--front .page-cover-years {
+  display: none;
+}
+
+.closed-shell__face--front .page-cover-sticker-placeholder {
+  top: 246px;
+  right: auto;
+  bottom: auto;
+  left: 188px;
+  display: block;
+  width: 222px;
+  height: 142px;
+  transform: rotate(1.25deg);
+  border-radius: 0;
+  color: transparent;
+  background: transparent url("/nene-cover-sticker.png") center / contain no-repeat;
+  font-size: 0;
+}
