@@ -21,7 +21,7 @@ test("title recto shows the latest year without changing the NENE mark", () => {
 
 test("END recto carries only the approved final note", () => {
   const finalBlock = structuralRenderer.match(/case "final-soft-recto"[\s\S]*?break;/)?.[0] ?? "";
-  assert.match(finalBlock, /page-final-note", "still drawing\."/);
+  assert.match(finalBlock, /page-final-note", "still drawing\.\.\."/);
   assert.doesNotMatch(finalBlock, /made by|2020|2026/);
 });
 
@@ -30,7 +30,7 @@ test("year dividers and final note use the Nanum pencil skin", () => {
   assert.match(handwritingCss, /family=Nanum\+Pen\+Script/);
   assert.match(
     handwritingCss,
-    /\.page-year-number\s*\{[^}]*font-family:\s*"Nanum Pen Script"[^}]*font-size:\s*74px[^}]*color:\s*rgba\(58, 54, 51, \.88\)[^}]*text-shadow:[^}]*mix-blend-mode:\s*multiply/s,
+    /\.page-year-number\s*\{[^}]*font-family:\s*"Nanum Pen Script"[^}]*font-size:\s*74px[^}]*color:\s*rgba\(58, 54, 51, \.78\)[^}]*text-shadow:\s*\.16px \.22px rgba\(49, 45, 42, \.10\)[^}]*mix-blend-mode:\s*multiply/s,
   );
   assert.match(
     handwritingCss,
