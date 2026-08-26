@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 const rendererSource = readFileSync(new URL("./book/bookPageRenderer.ts", import.meta.url), "utf8");
+const assemblySource = readFileSync(new URL("./BookAssembly.tsx", import.meta.url), "utf8");
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const coverCssUrl = new URL("./coverPersonalization.css", import.meta.url);
 const coverCss = existsSync(coverCssUrl) ? readFileSync(coverCssUrl, "utf8") : "";
@@ -60,7 +61,7 @@ test("real cover and reset shell use the same slightly smaller sticker", () => {
   assert.doesNotMatch(coverCss + microCss, /nene-cover-sticker\.png/);
 });
 
-test("cover title keeps its approved position and darker color with a tiny size increase on both cover renderers", () => {
+test("real cover and reset shell render the same real NENE ARTBOOK title", () => {
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
@@ -68,8 +69,9 @@ test("cover title keeps its approved position and darker color with a tiny size 
   );
   assert.match(microCss, /\.page-cover-title\s*\{[^}]*font-size:\s*36px/s);
   assert.match(
-    microCss,
-    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*font-size:\s*36px/s,
+    assemblySource,
+    /closed-shell__face closed-shell__face--front[\s\S]*className="page-cover-title">NENE ARTBOOK<\/span>/,
   );
+  assert.doesNotMatch(coverCss + microCss, /\.page-cover-title::after/);
   assert.doesNotMatch(coverCss + microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
 });
