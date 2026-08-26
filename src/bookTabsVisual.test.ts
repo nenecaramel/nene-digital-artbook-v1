@@ -107,3 +107,22 @@ test("Task 12 makes INDEX YYYY END equally clickable and removes fake jump-sheet
   assert.doesNotMatch(assemblyCss, /data-tab-kind="final"[^}]*pointer-events:\s*none/s);
   assert.doesNotMatch(assemblyCss, /year-jump-hint|nene-year-hint/);
 });
+
+test("tabs use Patrick Hand and the approved seven-label palette without changing geometry", () => {
+  assert.match(
+    assemblyCss,
+    /\.physical-tab__visual\s*\{[^}]*font-family:\s*"Patrick Hand"/s,
+  );
+  const expected = [
+    ["tab:index", "#d8d9f0"],
+    ["tab:year:2020", "#f4f4f2"],
+    ["tab:year:2023", "#cfe1f3"],
+    ["tab:year:2024", "#d1e8e3"],
+    ["tab:year:2025", "#f4f4f2"],
+    ["tab:year:2026", "#d8d9f0"],
+    ["tab:final", "#cfe1f3"],
+  ] as const;
+  for (const [tabId, color] of expected) {
+    assert.match(assemblyCss, new RegExp(`${tabId.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}[\\s\\S]*background:\\s*${color}`, "s"));
+  }
+});
