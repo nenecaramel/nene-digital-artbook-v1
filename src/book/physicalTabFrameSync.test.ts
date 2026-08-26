@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { syncPhysicalTabFacesForFrame } from "./physicalTabFrameSync";
+import {
+  syncPhysicalTabFacesForFrame,
+  terminalParkedFinalTabBand,
+} from "./physicalTabFrameSync";
 
 function owner(
   dom: JSDOM,
@@ -10,6 +13,7 @@ function owner(
   centerY = 120,
 ) {
   const page = dom.window.document.createElement("article") as unknown as HTMLElement;
+  page.classList.add("book-page");
   const tab = dom.window.document.createElement("span") as unknown as HTMLElement;
   tab.className = "physical-tab";
   tab.dataset.tabId = tabId;
@@ -93,6 +97,50 @@ test("a tab anchor exactly on the fold boundary transfers without a gap", () => 
   dom.window.close();
 });
 
+test("terminal fore-edge gap follows only the parked right END winner before handoff", () => {
+  const dom = new JSDOM("<!doctype html><body></body>");
+  const host = dom.window.document.body as unknown as HTMLElement;
+  const staticRecto = owner(dom, "tab:final", "recto", 300);
+  const movingVerso = owner(dom, "tab:final", "verso", 300);
+  staticRecto.tab.dataset.tabKind = "final";
+  staticRecto.tab.dataset.side = "right";
+  movingVerso.tab.dataset.tabKind = "final";
+  movingVerso.tab.dataset.side = "left";
+  host.append(staticRecto.page, movingVerso.page);
+
+  syncPhysicalTabFacesForFrame(host, {
+    flipping: movingVerso.page,
+    bottom: null,
+    pageWidth: PAGE_WIDTH,
+    flippingRevealArea: [
+      { x: 540, y: 0 },
+      { x: PAGE_WIDTH, y: 0 },
+      { x: PAGE_WIDTH, y: 240 },
+      { x: 540, y: 0 },
+    ],
+  });
+
+  assert.deepEqual(
+    terminalParkedFinalTabBand(host, movingVerso.page, 30),
+    { centerY: 300, height: 30 },
+  );
+
+  syncPhysicalTabFacesForFrame(host, {
+    flipping: movingVerso.page,
+    bottom: null,
+    pageWidth: PAGE_WIDTH,
+    flippingRevealArea: [
+      { x: 540, y: 0 },
+      { x: PAGE_WIDTH, y: 0 },
+      { x: PAGE_WIDTH, y: 360 },
+      { x: 540, y: 0 },
+    ],
+  });
+
+  assert.equal(terminalParkedFinalTabBand(host, movingVerso.page, 30), null);
+  dom.window.close();
+});
+
 test("bottom face still wins over its parked opposite face while being revealed", () => {
   const dom = new JSDOM("<!doctype html><body></body>");
   const host = dom.window.document.body as unknown as HTMLElement;
@@ -116,7 +164,7 @@ test("forward settle keeps the new left simple face as winner before React parke
   const oldRecto = owner(dom, "tab:year:2020", "recto");
   const settledVerso = owner(dom, "tab:year:2020", "verso");
   oldRecto.page.style.display = "none";
-  settledVerso.page.classList.add("book-page", "--left", "--simple");
+  settledVerso.page.classList.add("--left", "--simple");
   settledVerso.page.style.display = "block";
   host.append(oldRecto.page, settledVerso.page);
 
@@ -143,7 +191,7 @@ test("reverse settle keeps the new right simple face as winner before React park
   const host = dom.window.document.body as unknown as HTMLElement;
   const settledRecto = owner(dom, "tab:year:2020", "recto");
   const oldVerso = owner(dom, "tab:year:2020", "verso");
-  settledRecto.page.classList.add("book-page", "--right", "--simple");
+  settledRecto.page.classList.add("--right", "--simple");
   settledRecto.page.style.display = "block";
   oldVerso.page.style.display = "none";
   host.append(settledRecto.page, oldVerso.page);
