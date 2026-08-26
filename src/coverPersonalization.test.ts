@@ -37,18 +37,18 @@ test("embedded sticker is a complete transparent PNG at its display resolution",
   assert.equal(bytes.subarray(-8).toString("hex"), "49454e44ae426082");
 });
 
-test("real cover and reset shell use the same embedded sticker without placeholder chrome", () => {
+test("real cover and reset shell use the same slightly smaller sticker", () => {
   assert.match(
     coverCss,
-    /\.page-cover-sticker\s*\{[^}]*width:\s*222px[^}]*height:\s*141px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*contain/s,
+    /\.page-cover-sticker\s*\{[^}]*width:\s*212px[^}]*height:\s*135px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*contain/s,
   );
   assert.match(
     coverCss,
-    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*width:\s*222px[^}]*height:\s*141px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*box-shadow:\s*none/s,
+    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*width:\s*212px[^}]*height:\s*135px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*box-shadow:\s*none/s,
   );
   assert.match(
     coverCss,
-    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*"NENE ARTBOOK"/s,
+    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*"NENE ARTBOOK"[^}]*font-size:\s*36px/s,
   );
   assert.match(
     coverCss,
@@ -57,12 +57,12 @@ test("real cover and reset shell use the same embedded sticker without placehold
   assert.doesNotMatch(coverCss, /nene-cover-sticker\.png/);
 });
 
-test("cover skin keeps the approved Oswald title size, position, and darker color", () => {
+test("cover skin keeps the approved Oswald position and darker color with a tiny size increase", () => {
   assert.match(mainSource, /coverPersonalization\.css/);
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
-    /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*font-size:\s*34px[^}]*writing-mode:\s*vertical-rl/s,
+    /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*font-size:\s*36px[^}]*writing-mode:\s*vertical-rl/s,
   );
   assert.doesNotMatch(coverCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
 });
