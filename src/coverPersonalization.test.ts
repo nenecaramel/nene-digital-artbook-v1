@@ -15,6 +15,16 @@ test("front cover uses only NENE ARTBOOK plus the supplied sticker", () => {
   assert.doesNotMatch(frontCoverBlock, /page-cover-years|yearRange\.start|yearRange\.end/);
 });
 
+test("sticker loading has a cache-busted primary URL and an embedded fallback", () => {
+  assert.match(rendererSource, /nene-cover-sticker\.png\?v=20260826/);
+  assert.match(rendererSource, /addEventListener\("error"[\s\S]*removeAttribute\("src"\)/);
+  assert.match(coverCss, /--nene-cover-sticker-fallback:\s*url\("data:image\/png;base64,/);
+  assert.match(
+    coverCss,
+    /\.page-cover-sticker\s*\{[^}]*height:\s*142px[^}]*background:\s*var\(--nene-cover-sticker-fallback\)[^}]*contain/s,
+  );
+});
+
 test("reset shell mirrors the same personalized front cover without placeholder chrome", () => {
   assert.match(
     coverCss,
@@ -26,7 +36,7 @@ test("reset shell mirrors the same personalized front cover without placeholder 
   );
   assert.match(
     coverCss,
-    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*background:[^}]*nene-cover-sticker\.png[^}]*box-shadow:\s*none/s,
+    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*nene-cover-sticker\.png\?v=20260826[^}]*var\(--nene-cover-sticker-fallback\)[^}]*box-shadow:\s*none/s,
   );
 });
 
