@@ -102,8 +102,8 @@ function overhangPaths(
 /**
  * Keep PageFlip's bottom-page reveal polygon intact and add only the physical
  * hard-cover fore-edge that exists outside the 720px paper width. While the
- * visible END tab still belongs to the moving leaf, leave its 30px band clear
- * in that added fore-edge so the cover cannot split the physical tab in two.
+ * parked right END face is still the pre-handoff frame winner, leave its 30px
+ * band clear in that added fore-edge; after handoff the full fore-edge returns.
  */
 export function buildTerminalBackCoverBottomClip(
   originalClip: string,
