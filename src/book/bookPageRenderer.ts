@@ -190,7 +190,7 @@ function renderStructuralSurface(
       renderLayout(surface, page, lookup);
       break;
     case "final-soft-recto":
-      appendSpan(surface, "page-final-note", "still drawing.");
+      appendSpan(surface, "page-final-note", "still drawing...");
       break;
     case "back-cover-outer":
       appendSpan(surface, "page-cover-mark", "NENE");
