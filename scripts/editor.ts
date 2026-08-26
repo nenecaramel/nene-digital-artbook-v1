@@ -44,7 +44,6 @@ export async function runEditor(repoRoot = process.cwd()): Promise<void> {
     );
     await editorServer.listen();
     if (shutdownRequested) return;
-    editorServer.openBrowser();
 
     await new Promise<void>((resolveLifetime) => {
       releaseLifetime = resolveLifetime;
