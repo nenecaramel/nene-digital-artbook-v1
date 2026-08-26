@@ -59,6 +59,34 @@ test("Index and year divider renderer content comes only from compiled canonical
   yearRendered.dom.window.close();
 });
 
+test("personalized structural pages render the chosen cover, current title year, and final note", () => {
+  const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
+  const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
+
+  const coverDescriptor = descriptors.find((page) => page.id === "front-cover-outer");
+  assert.ok(coverDescriptor);
+  const coverRendered = renderDescriptorSurface(coverDescriptor);
+  assert.equal(coverRendered.surface.querySelector(".page-cover-title")?.textContent, "NENE ARTBOOK");
+  assert.equal(coverRendered.surface.querySelector(".page-cover-years"), null);
+  const sticker = coverRendered.surface.querySelector<HTMLImageElement>("img.page-cover-sticker");
+  assert.ok(sticker);
+  assert.equal(sticker.getAttribute("src"), "/nene-cover-sticker.png");
+  coverRendered.dom.window.close();
+
+  const titleDescriptor = descriptors.find((page) => page.id === "title-recto");
+  assert.ok(titleDescriptor);
+  const titleRendered = renderDescriptorSurface(titleDescriptor);
+  assert.equal(titleRendered.surface.querySelector(".page-title-mark")?.textContent, "NENE");
+  assert.equal(titleRendered.surface.querySelector(".page-title-year")?.textContent, "2026");
+  titleRendered.dom.window.close();
+
+  const finalDescriptor = descriptors.find((page) => page.id === "final-soft-recto");
+  assert.ok(finalDescriptor);
+  const finalRendered = renderDescriptorSurface(finalDescriptor);
+  assert.equal(finalRendered.surface.querySelector(".page-final-note")?.textContent, "still drawing.");
+  finalRendered.dom.window.close();
+});
+
 test("layout descriptors preserve segment identity and artwork remains image-local/unfiltered", () => {
   const book = compileCanonicalBook(BOOK_ASSEMBLY_FIXTURE);
   const descriptors = buildCanonicalPageDescriptors(book, BOOK_ASSEMBLY_FIXTURE);
