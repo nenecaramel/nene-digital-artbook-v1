@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
 const correctionsCss = readFileSync(new URL("./assemblyCorrections.css", import.meta.url), "utf8");
-const bookAssemblySource = readFileSync(new URL("./BookAssembly.tsx", import.meta.url), "utf8");
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const personalizationUrl = new URL("./personalization.css", import.meta.url);
 const personalizationCss = existsSync(personalizationUrl)
@@ -62,6 +61,19 @@ test("personalized cover and pencil typography are applied in a late visual laye
   );
   assert.match(mainSource, /import "\.\/fiveFixes\.css";\s*import "\.\/personalization\.css";/s);
   assert.equal(existsSync(coverStickerUrl), true);
-  assert.match(bookAssemblySource, /NENE ARTBOOK/);
-  assert.match(bookAssemblySource, /nene-cover-sticker\.png/);
+});
+
+test("whole-book reset shell visually reuses the personalized cover content", () => {
+  assert.match(
+    personalizationCss,
+    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*"NENE ARTBOOK"/s,
+  );
+  assert.match(
+    personalizationCss,
+    /\.closed-shell__face--front \.page-cover-years\s*\{[^}]*display:\s*none/s,
+  );
+  assert.match(
+    personalizationCss,
+    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*nene-cover-sticker\.png/s,
+  );
 });
