@@ -30,12 +30,12 @@ test("reset shell mirrors the same personalized front cover without placeholder 
   );
 });
 
-test("cover skin keeps the approved Oswald title, enlarged, darker, left and lower", () => {
+test("cover skin keeps the approved Oswald title size and darker color", () => {
   assert.match(mainSource, /coverPersonalization\.css/);
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
-    /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*font-size:\s*42px[^}]*writing-mode:\s*vertical-rl/s,
+    /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*font-size:\s*34px[^}]*writing-mode:\s*vertical-rl/s,
   );
   assert.match(coverCss, /\.page-cover-sticker\s*\{/);
   assert.doesNotMatch(coverCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
