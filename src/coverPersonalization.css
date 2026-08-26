@@ -13,7 +13,7 @@
   font-family: "Oswald", sans-serif;
   font-weight: 650;
   color: #68464f;
-  font-size: 42px;
+  font-size: 34px;
   line-height: 1;
   letter-spacing: .055em;
   text-align: left;
@@ -46,7 +46,7 @@
 
 .closed-shell__face--front .page-cover-title::after {
   content: "NENE ARTBOOK";
-  font-size: 42px;
+  font-size: 34px;
 }
 
 .closed-shell__face--front .page-cover-years {
