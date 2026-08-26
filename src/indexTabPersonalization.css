@@ -42,3 +42,31 @@
 .physical-tab[data-tab-kind="final"] .physical-tab__visual {
   background: #CFE1F3;
 }
+
+.closed-shell-tab-leaf[data-tab-kind="index"] .closed-shell-tab-face {
+  background: #D8D9F0;
+}
+
+.closed-shell-tab-leaf[data-year="2020"] .closed-shell-tab-face {
+  background: #F4F4F2;
+}
+
+.closed-shell-tab-leaf[data-year="2023"] .closed-shell-tab-face {
+  background: #CFE1F3;
+}
+
+.closed-shell-tab-leaf[data-year="2024"] .closed-shell-tab-face {
+  background: #D1E8E3;
+}
+
+.closed-shell-tab-leaf[data-year="2025"] .closed-shell-tab-face {
+  background: #F4F4F2;
+}
+
+.closed-shell-tab-leaf[data-year="2026"] .closed-shell-tab-face {
+  background: #D8D9F0;
+}
+
+.closed-shell-tab-leaf[data-tab-kind="final"] .closed-shell-tab-face {
+  background: #CFE1F3;
+}
