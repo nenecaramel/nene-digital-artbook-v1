@@ -10,6 +10,7 @@ import "./uiCompletion.css";
 import "./fiveFixes.css";
 import "./coverPersonalization.css";
 import "./coverMicroTuning.css";
+import "./innerPageHandwriting.css";
 
 const rootElement = document.getElementById("root")!;
 
