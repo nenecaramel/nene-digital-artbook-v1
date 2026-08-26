@@ -8,6 +8,7 @@ import "./assembly.css";
 import "./assemblyCorrections.css";
 import "./uiCompletion.css";
 import "./fiveFixes.css";
+import "./coverPersonalization.css";
 
 const rootElement = document.getElementById("root")!;
 
