@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const assemblyCss = readFileSync(new URL("./assembly.css", import.meta.url), "utf8");
+const personalizationUrl = new URL("./personalization.css", import.meta.url);
+const personalizationCss = existsSync(personalizationUrl)
+  ? readFileSync(personalizationUrl, "utf8")
+  : "";
 const pageFlipAdapterSource = readFileSync(new URL("./book/pageFlipAdapter.ts", import.meta.url), "utf8");
 
 test("physical tab faces have no independent stack or portal owner", () => {
@@ -110,7 +114,7 @@ test("Task 12 makes INDEX YYYY END equally clickable and removes fake jump-sheet
 
 test("tabs use Patrick Hand and the approved seven-label palette without changing geometry", () => {
   assert.match(
-    assemblyCss,
+    personalizationCss,
     /\.physical-tab__visual\s*\{[^}]*font-family:\s*"Patrick Hand"/s,
   );
   const expected = [
@@ -123,6 +127,9 @@ test("tabs use Patrick Hand and the approved seven-label palette without changin
     ["tab:final", "#cfe1f3"],
   ] as const;
   for (const [tabId, color] of expected) {
-    assert.match(assemblyCss, new RegExp(`${tabId.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}[\\s\\S]*background:\\s*${color}`, "s"));
+    assert.match(
+      personalizationCss,
+      new RegExp(`${tabId.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}[\\s\\S]*background:\\s*${color}`, "s"),
+    );
   }
 });
