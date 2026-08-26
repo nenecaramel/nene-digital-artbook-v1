@@ -82,3 +82,10 @@ test("reset shell normalizes its title to the same real NENE ARTBOOK text and sk
   );
   assert.doesNotMatch(microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
 });
+
+test("reset shell title synchronization is idempotent under MutationObserver", () => {
+  assert.match(
+    shellProxySource,
+    /if \(title && title\.textContent !== "NENE ARTBOOK"\)\s*title\.textContent = "NENE ARTBOOK"/,
+  );
+});
