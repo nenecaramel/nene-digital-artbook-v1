@@ -5,8 +5,12 @@
   font-size: 36px;
 }
 
-.closed-shell__face--front .page-cover-title::after {
+.closed-shell__face--front .page-cover-title {
   font-size: 36px;
+}
+
+.closed-shell__face--front .page-cover-title::after {
+  content: none;
 }
 
 .page-cover-sticker,
