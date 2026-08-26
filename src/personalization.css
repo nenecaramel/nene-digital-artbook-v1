@@ -36,6 +36,38 @@
   -webkit-user-drag: none;
 }
 
+/* The whole-book reset shell is a visual proxy for the same physical cover.
+   Re-skin its legacy placeholder nodes so the 180-degree return animation
+   presents the same personalized front without adding another cover layer. */
+.closed-shell__face--front .page-cover-title {
+  font-size: 0;
+}
+
+.closed-shell__face--front .page-cover-title::after {
+  content: "NENE ARTBOOK";
+  font-size: 34px;
+}
+
+.closed-shell__face--front .page-cover-years {
+  display: none;
+}
+
+.closed-shell__face--front .page-cover-sticker-placeholder {
+  top: 246px;
+  right: auto;
+  bottom: auto;
+  left: 188px;
+  display: block;
+  width: 222px;
+  height: 142px;
+  transform: rotate(1.25deg);
+  border-radius: 0;
+  color: transparent;
+  background: transparent url("/nene-cover-sticker.png") center / contain no-repeat;
+  box-shadow: none;
+  font-size: 0;
+}
+
 .page-year-number {
   font-family: "Nanum Pen Script", cursive;
   font-size: 74px;
