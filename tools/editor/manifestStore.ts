@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   access,
@@ -15,11 +16,19 @@ import {
 } from "../../src/content/artbookContent";
 import { analyzeImageBytes, type AnalyzedImage } from "./imageMetadata";
 
+const DISPLAY_MAX_DIMENSION = 2400;
+
 export type StagedArtwork = {
   token: string;
   originalName: string;
   stagedPath: string;
   analysis: AnalyzedImage;
+};
+
+type WriteDisplayDerivative = (sourcePath: string, destinationPath: string) => Promise<void>;
+
+export type ManifestStoreOptions = {
+  writeDisplayDerivative?: WriteDisplayDerivative;
 };
 
 type ManifestStore = {
@@ -90,6 +99,14 @@ function assertDestinationPath(artworkRoot: string, destinationRelativePath: str
   return assertArtworkPath(artworkRoot, destinationRelativePath, "Destination");
 }
 
+function assertDisplayPath(displayRoot: string, relativePath: string): string {
+  const resolvedPath = resolve(displayRoot, relativePath);
+  if (!isWithin(displayRoot, resolvedPath)) {
+    throw new Error("Display artwork path escapes public/artworks-display");
+  }
+  return resolvedPath;
+}
+
 function assertStagedPath(stagingRoot: string, staged: StagedArtwork): string {
   if (!/^[a-z0-9-]+$/i.test(staged.token)) {
     throw new Error("Invalid staged artwork token");
@@ -113,17 +130,63 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-export function createManifestStore(repoRoot: string): ManifestStore {
+async function resizeWithSips(path: string): Promise<void> {
+  await new Promise<void>((resolvePromise, rejectPromise) => {
+    execFile("sips", ["-Z", String(DISPLAY_MAX_DIMENSION), path], (error) => {
+      if (error) rejectPromise(error);
+      else resolvePromise();
+    });
+  });
+}
+
+async function defaultWriteDisplayDerivative(sourcePath: string, destinationPath: string): Promise<void> {
+  const sourceBytes = await readFile(sourcePath);
+  const sourceAnalysis = analyzeImageBytes(sourceBytes);
+  const temporaryPath = `${destinationPath}.tmp-${randomUUID()}`;
+
+  await mkdir(dirname(destinationPath), { recursive: true });
+  try {
+    await writeFile(temporaryPath, sourceBytes, { flag: "wx" });
+    if (
+      sourceAnalysis.width > DISPLAY_MAX_DIMENSION ||
+      sourceAnalysis.height > DISPLAY_MAX_DIMENSION
+    ) {
+      await resizeWithSips(temporaryPath);
+    }
+
+    const displayBytes = await readFile(temporaryPath);
+    const displayAnalysis = analyzeImageBytes(displayBytes);
+    if (
+      displayAnalysis.width > DISPLAY_MAX_DIMENSION ||
+      displayAnalysis.height > DISPLAY_MAX_DIMENSION
+    ) {
+      throw new Error(`Display derivative exceeds ${DISPLAY_MAX_DIMENSION}px`);
+    }
+
+    await rename(temporaryPath, destinationPath);
+  } catch (error) {
+    await unlink(temporaryPath).catch(() => undefined);
+    throw new Error("Failed to generate display derivative", { cause: error });
+  }
+}
+
+export function createManifestStore(
+  repoRoot: string,
+  options: ManifestStoreOptions = {},
+): ManifestStore {
   const root = resolve(repoRoot);
   const stagingRoot = resolve(root, ".artbook-editor/staging");
   const rollbackRoot = resolve(root, ".artbook-editor/rollback");
   const artworkRoot = resolve(root, "public/artworks");
+  const displayRoot = resolve(root, "public/artworks-display");
   const manifestPath = resolve(root, "src/content/artbookContent.json");
+  const writeDisplayDerivative = options.writeDisplayDerivative ?? defaultWriteDisplayDerivative;
 
   if (
     !isWithin(root, stagingRoot) ||
     !isWithin(root, rollbackRoot) ||
     !isWithin(root, artworkRoot) ||
+    !isWithin(root, displayRoot) ||
     !isWithin(root, manifestPath)
   ) {
     throw new Error("Manifest store paths must remain inside repoRoot");
@@ -168,9 +231,13 @@ export function createManifestStore(repoRoot: string): ManifestStore {
   }): Promise<void> => {
     validateManifest(args.nextManifest);
     const destinationPath = assertDestinationPath(artworkRoot, args.destinationRelativePath);
+    const displayDestinationPath = assertDisplayPath(displayRoot, args.destinationRelativePath);
     const stagedPath = assertStagedPath(stagingRoot, args.staged);
     if (await exists(destinationPath)) {
       throw new Error(`Destination already exists: ${args.destinationRelativePath}`);
+    }
+    if (await exists(displayDestinationPath)) {
+      throw new Error(`Display destination already exists: ${args.destinationRelativePath}`);
     }
 
     const sourceBytes = await readFile(stagedPath);
@@ -183,7 +250,7 @@ export function createManifestStore(repoRoot: string): ManifestStore {
 
     let createdAsset = false;
     try {
-      await mkdir(resolve(destinationPath, ".."), { recursive: true });
+      await mkdir(dirname(destinationPath), { recursive: true });
       await writeFile(destinationPath, sourceBytes, { flag: "wx" });
       createdAsset = true;
 
@@ -195,8 +262,14 @@ export function createManifestStore(repoRoot: string): ManifestStore {
         throw new Error("Final artwork bytes do not match staged bytes");
       }
 
+      await writeDisplayDerivative(destinationPath, displayDestinationPath);
+      if (!(await exists(displayDestinationPath))) {
+        throw new Error("Display derivative was not created");
+      }
+
       await writeManifest(args.nextManifest);
     } catch (error) {
+      await unlink(displayDestinationPath).catch(() => undefined);
       if (createdAsset) {
         await unlink(destinationPath).catch(() => undefined);
       }
@@ -212,6 +285,8 @@ export function createManifestStore(repoRoot: string): ManifestStore {
     validateManifest(args.nextManifest);
     const sourcePath = assertArtworkPath(artworkRoot, args.sourceRelativePath, "Source");
     const destinationPath = assertDestinationPath(artworkRoot, args.destinationRelativePath);
+    const sourceDisplayPath = assertDisplayPath(displayRoot, args.sourceRelativePath);
+    const destinationDisplayPath = assertDisplayPath(displayRoot, args.destinationRelativePath);
     if (extname(sourcePath).toLowerCase() !== extname(destinationPath).toLowerCase()) {
       throw new Error("Edited artwork destination must preserve the source extension");
     }
@@ -219,15 +294,45 @@ export function createManifestStore(repoRoot: string): ManifestStore {
     const sourceHash = sha256(sourceBytes);
 
     if (sourcePath === destinationPath) {
-      await writeManifest(args.nextManifest);
+      const displayAlreadyExists = await exists(sourceDisplayPath);
+      try {
+        if (!displayAlreadyExists) {
+          await writeDisplayDerivative(sourcePath, sourceDisplayPath);
+          if (!(await exists(sourceDisplayPath))) {
+            throw new Error("Display derivative was not created");
+          }
+        }
+        await writeManifest(args.nextManifest);
+      } catch (error) {
+        if (!displayAlreadyExists) {
+          await unlink(sourceDisplayPath).catch(() => undefined);
+        }
+        throw error;
+      }
       return;
     }
     if (await exists(destinationPath)) {
       throw new Error(`Destination already exists: ${args.destinationRelativePath}`);
     }
+    if (await exists(destinationDisplayPath)) {
+      throw new Error(`Display destination already exists: ${args.destinationRelativePath}`);
+    }
+
+    const sourceDisplayExists = await exists(sourceDisplayPath);
+    const displayRollbackPath = resolve(rollbackRoot, randomUUID());
+    if (!isWithin(root, displayRollbackPath) || !isWithin(rollbackRoot, displayRollbackPath)) {
+      throw new Error("Display rollback path escapes repoRoot");
+    }
 
     let moved = false;
+    let movedDisplay = false;
     try {
+      if (sourceDisplayExists) {
+        await mkdir(rollbackRoot, { recursive: true });
+        await rename(sourceDisplayPath, displayRollbackPath);
+        movedDisplay = true;
+      }
+
       await mkdir(dirname(destinationPath), { recursive: true });
       await rename(sourcePath, destinationPath);
       moved = true;
@@ -236,10 +341,24 @@ export function createManifestStore(repoRoot: string): ManifestStore {
       if (sha256(finalBytes) !== sourceHash || finalBytes.byteLength !== sourceBytes.byteLength) {
         throw new Error("Moved artwork bytes do not match the source bytes");
       }
+
+      await writeDisplayDerivative(destinationPath, destinationDisplayPath);
+      if (!(await exists(destinationDisplayPath))) {
+        throw new Error("Display derivative was not created");
+      }
+
       await writeManifest(args.nextManifest);
+      if (movedDisplay) {
+        await unlink(displayRollbackPath).catch(() => undefined);
+      }
     } catch (error) {
+      await unlink(destinationDisplayPath).catch(() => undefined);
       if (moved) {
         await rename(destinationPath, sourcePath).catch(() => undefined);
+      }
+      if (movedDisplay) {
+        await mkdir(dirname(sourceDisplayPath), { recursive: true }).catch(() => undefined);
+        await rename(displayRollbackPath, sourceDisplayPath).catch(() => undefined);
       }
       throw error;
     }
@@ -251,15 +370,26 @@ export function createManifestStore(repoRoot: string): ManifestStore {
   }): Promise<void> => {
     validateManifest(args.nextManifest);
     const sourcePath = assertArtworkPath(artworkRoot, args.sourceRelativePath, "Source");
+    const sourceDisplayPath = assertDisplayPath(displayRoot, args.sourceRelativePath);
     const sourceBytes = await readFile(sourcePath);
     const sourceHash = sha256(sourceBytes);
+    const sourceDisplayExists = await exists(sourceDisplayPath);
+    const sourceDisplayBytes = sourceDisplayExists ? await readFile(sourceDisplayPath) : null;
+    const sourceDisplayHash = sourceDisplayBytes ? sha256(sourceDisplayBytes) : null;
     const rollbackPath = resolve(rollbackRoot, randomUUID());
-    if (!isWithin(root, rollbackPath) || !isWithin(rollbackRoot, rollbackPath)) {
+    const displayRollbackPath = resolve(rollbackRoot, randomUUID());
+    if (
+      !isWithin(root, rollbackPath) ||
+      !isWithin(rollbackRoot, rollbackPath) ||
+      !isWithin(root, displayRollbackPath) ||
+      !isWithin(rollbackRoot, displayRollbackPath)
+    ) {
       throw new Error("Rollback artwork path escapes repoRoot");
     }
 
     await mkdir(rollbackRoot, { recursive: true });
     let moved = false;
+    let movedDisplay = false;
     try {
       await rename(sourcePath, rollbackPath);
       moved = true;
@@ -269,11 +399,31 @@ export function createManifestStore(repoRoot: string): ManifestStore {
         throw new Error("Rollback artwork bytes do not match the source bytes");
       }
 
+      if (sourceDisplayExists) {
+        await rename(sourceDisplayPath, displayRollbackPath);
+        movedDisplay = true;
+        const retainedDisplayBytes = await readFile(displayRollbackPath);
+        if (
+          retainedDisplayBytes.byteLength !== sourceDisplayBytes!.byteLength ||
+          sha256(retainedDisplayBytes) !== sourceDisplayHash
+        ) {
+          throw new Error("Rollback display artwork bytes do not match the source bytes");
+        }
+      }
+
       await writeManifest(args.nextManifest);
       await unlink(rollbackPath).catch(() => undefined);
+      if (movedDisplay) {
+        await unlink(displayRollbackPath).catch(() => undefined);
+      }
     } catch (error) {
       if (moved) {
+        await mkdir(dirname(sourcePath), { recursive: true }).catch(() => undefined);
         await rename(rollbackPath, sourcePath).catch(() => undefined);
+      }
+      if (movedDisplay) {
+        await mkdir(dirname(sourceDisplayPath), { recursive: true }).catch(() => undefined);
+        await rename(displayRollbackPath, sourceDisplayPath).catch(() => undefined);
       }
       throw error;
     }
