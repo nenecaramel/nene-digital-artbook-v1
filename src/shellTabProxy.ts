@@ -103,7 +103,7 @@ function syncShellCoverTitle(shell: HTMLElement): void {
   const title = shell.querySelector<HTMLElement>(
     ".closed-shell__face--front .page-cover-title",
   );
-  if (title) title.textContent = "NENE ARTBOOK";
+  if (title && title.textContent !== "NENE ARTBOOK") title.textContent = "NENE ARTBOOK";
 }
 
 function ensureShellTabs(shell: HTMLElement): void {
