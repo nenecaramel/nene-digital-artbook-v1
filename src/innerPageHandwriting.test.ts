@@ -8,16 +8,19 @@ const handwritingCssUrl = new URL("./innerPageHandwriting.css", import.meta.url)
 const handwritingCss = existsSync(handwritingCssUrl)
   ? readFileSync(handwritingCssUrl, "utf8")
   : "";
+const structuralRenderer = rendererSource.match(
+  /function renderStructuralSurface[\s\S]*?export function buildCanonicalPageDescriptors/,
+)?.[0] ?? "";
 
 test("title recto shows the latest year without changing the NENE mark", () => {
-  const titleBlock = rendererSource.match(/case "title-recto"[\s\S]*?break;/)?.[0] ?? "";
+  const titleBlock = structuralRenderer.match(/case "title-recto"[\s\S]*?break;/)?.[0] ?? "";
   assert.match(titleBlock, /page-title-mark", "NENE"/);
   assert.match(titleBlock, /page-title-year", String\(book\.yearRange\.end\)/);
   assert.doesNotMatch(titleBlock, /book\.yearRange\.start/);
 });
 
 test("END recto carries only the approved final note", () => {
-  const finalBlock = rendererSource.match(/case "final-soft-recto"[\s\S]*?break;/)?.[0] ?? "";
+  const finalBlock = structuralRenderer.match(/case "final-soft-recto"[\s\S]*?break;/)?.[0] ?? "";
   assert.match(finalBlock, /page-final-note", "still drawing\."/);
   assert.doesNotMatch(finalBlock, /made by|2020|2026/);
 });
