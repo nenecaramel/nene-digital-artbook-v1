@@ -6,6 +6,7 @@ import { compileCanonicalBook } from "./book/bookCompiler";
 import { derivePhysicalTabs } from "./book/bookTabs";
 
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+const shellProxySource = readFileSync(new URL("./shellTabProxy.ts", import.meta.url), "utf8");
 const tabCssUrl = new URL("./indexTabPersonalization.css", import.meta.url);
 const tabCss = existsSync(tabCssUrl) ? readFileSync(tabCssUrl, "utf8") : "";
 
@@ -52,6 +53,28 @@ test("seven logical tabs use the approved purple-white-blue-green-white-purple-b
     ['.physical-tab[data-year="2025"] .physical-tab__visual', "#F4F4F2"],
     ['.physical-tab[data-year="2026"] .physical-tab__visual', "#D8D9F0"],
     ['.physical-tab[data-tab-kind="final"] .physical-tab__visual', "#CFE1F3"],
+  ] as const;
+
+  for (const [selector, color] of expected) {
+    assert.match(ruleBody(selector), new RegExp(`background:\\s*${color}`, "i"));
+  }
+});
+
+test("180-degree reset tab proxy carries the same tab identity and palette", () => {
+  assert.match(shellProxySource, /leaf\.dataset\.tabKind\s*=\s*tab\.kind/);
+  assert.match(
+    shellProxySource,
+    /if \(tab\.year !== null\) leaf\.dataset\.year\s*=\s*String\(tab\.year\)/,
+  );
+
+  const expected = [
+    ['.closed-shell-tab-leaf[data-tab-kind="index"] .closed-shell-tab-face', "#D8D9F0"],
+    ['.closed-shell-tab-leaf[data-year="2020"] .closed-shell-tab-face', "#F4F4F2"],
+    ['.closed-shell-tab-leaf[data-year="2023"] .closed-shell-tab-face', "#CFE1F3"],
+    ['.closed-shell-tab-leaf[data-year="2024"] .closed-shell-tab-face', "#D1E8E3"],
+    ['.closed-shell-tab-leaf[data-year="2025"] .closed-shell-tab-face', "#F4F4F2"],
+    ['.closed-shell-tab-leaf[data-year="2026"] .closed-shell-tab-face', "#D8D9F0"],
+    ['.closed-shell-tab-leaf[data-tab-kind="final"] .closed-shell-tab-face', "#CFE1F3"],
   ] as const;
 
   for (const [selector, color] of expected) {
