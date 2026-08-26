@@ -12,6 +12,7 @@ import { paperStackThickness } from "./paperStack";
 
 const CURRENT_LAYOUTS = new Set([
   "full",
+  "single",
   "spread-full",
 ]);
 
