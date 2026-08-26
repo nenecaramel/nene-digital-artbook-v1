@@ -1,0 +1,16 @@
+/* Tiny cover-only sizing pass. Loaded after coverPersonalization.css so the
+   real PageFlip cover and the 180-degree reset proxy stay visually identical. */
+
+.page-cover-title {
+  font-size: 36px;
+}
+
+.closed-shell__face--front .page-cover-title::after {
+  font-size: 36px;
+}
+
+.page-cover-sticker,
+.closed-shell__face--front .page-cover-sticker-placeholder {
+  width: 212px;
+  height: 135px;
+}

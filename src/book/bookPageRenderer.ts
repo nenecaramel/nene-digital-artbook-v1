@@ -32,6 +32,14 @@ function appendSpan(surface: HTMLElement, className: string, text: string): HTML
   return node;
 }
 
+function appendCoverSticker(surface: HTMLElement): HTMLElement {
+  const sticker = surface.ownerDocument.createElement("span");
+  sticker.className = "page-cover-sticker";
+  sticker.setAttribute("aria-hidden", "true");
+  surface.append(sticker);
+  return sticker;
+}
+
 function formatIndexPageNumber(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
@@ -162,12 +170,8 @@ function renderStructuralSurface(
 
   switch (page.kind) {
     case "front-cover-outer": {
-      appendSpan(surface, "page-cover-title", "NENE");
-      appendSpan(surface, "page-cover-years", `${book.yearRange.start}—${book.yearRange.end}`);
-      // Explicitly non-final fixture sticker. Task 10 replaces this one asset.
-      const sticker = appendSpan(surface, "page-cover-sticker-placeholder", "N");
-      sticker.dataset.placeholder = "sticker";
-      sticker.setAttribute("aria-hidden", "true");
+      appendSpan(surface, "page-cover-title", "NENE ARTBOOK");
+      appendCoverSticker(surface);
       break;
     }
     case "title-recto":
