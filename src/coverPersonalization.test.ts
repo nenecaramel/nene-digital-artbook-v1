@@ -7,26 +7,45 @@ const rendererSource = readFileSync(new URL("./book/bookPageRenderer.ts", import
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const coverCssUrl = new URL("./coverPersonalization.css", import.meta.url);
 const coverCss = existsSync(coverCssUrl) ? readFileSync(coverCssUrl, "utf8") : "";
-const stickerPath = new URL("../public/nene-cover-sticker.png", import.meta.url);
 
-test("front cover uses only NENE ARTBOOK plus the supplied sticker", () => {
+test("front cover uses NENE ARTBOOK plus a non-replaced sticker surface", () => {
   assert.match(rendererSource, /case "front-cover-outer"[\s\S]*NENE ARTBOOK/);
-  assert.match(rendererSource, /page-cover-sticker/);
+  const stickerHelper = rendererSource.match(/function appendCoverSticker[\s\S]*?\n}/)?.[0] ?? "";
+  assert.match(stickerHelper, /createElement\("span"\)/);
+  assert.match(stickerHelper, /page-cover-sticker/);
+  assert.doesNotMatch(stickerHelper, /createElement\("img"\)|\.src\s*=|addEventListener\("error"/);
+  assert.doesNotMatch(rendererSource, /COVER_STICKER_URL|nene-cover-sticker\.png/);
+
   const frontCoverBlock = rendererSource.match(/case "front-cover-outer"[\s\S]*?break;/)?.[0] ?? "";
   assert.doesNotMatch(frontCoverBlock, /page-cover-years|yearRange\.start|yearRange\.end/);
 });
 
-test("sticker loading has a cache-busted primary URL and an embedded fallback", () => {
-  assert.match(rendererSource, /nene-cover-sticker\.png\?v=20260826/);
-  assert.match(rendererSource, /addEventListener\("error"[\s\S]*removeAttribute\("src"\)/);
-  assert.match(coverCss, /--nene-cover-sticker-fallback:\s*url\("data:image\/png;base64,/);
-  assert.match(
-    coverCss,
-    /\.page-cover-sticker\s*\{[^}]*height:\s*142px[^}]*background:\s*var\(--nene-cover-sticker-fallback\)[^}]*contain/s,
+test("embedded sticker is a complete transparent PNG at its display resolution", () => {
+  const encoded = coverCss.match(
+    /--nene-cover-sticker-image:\s*url\("data:image\/png;base64,([^\"]+)"\)/,
+  )?.[1];
+  assert.ok(encoded, "expected one embedded cover sticker data URL");
+
+  const bytes = Buffer.from(encoded, "base64");
+  assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(bytes.readUInt32BE(16), 222);
+  assert.equal(bytes.readUInt32BE(20), 141);
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    "b493bd6e371be4fcf70fc33420efad3ce9daf18efc1c0f9948183a56aec34d4b",
   );
+  assert.equal(bytes.subarray(-8).toString("hex"), "49454e44ae426082");
 });
 
-test("reset shell mirrors the same personalized front cover without placeholder chrome", () => {
+test("real cover and reset shell use the same embedded sticker without placeholder chrome", () => {
+  assert.match(
+    coverCss,
+    /\.page-cover-sticker\s*\{[^}]*width:\s*222px[^}]*height:\s*141px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*contain/s,
+  );
+  assert.match(
+    coverCss,
+    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*width:\s*222px[^}]*height:\s*141px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*box-shadow:\s*none/s,
+  );
   assert.match(
     coverCss,
     /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*"NENE ARTBOOK"/s,
@@ -35,31 +54,15 @@ test("reset shell mirrors the same personalized front cover without placeholder 
     coverCss,
     /\.closed-shell__face--front \.page-cover-years\s*\{[^}]*display:\s*none/s,
   );
-  assert.match(
-    coverCss,
-    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*nene-cover-sticker\.png\?v=20260826[^}]*var\(--nene-cover-sticker-fallback\)[^}]*box-shadow:\s*none/s,
-  );
+  assert.doesNotMatch(coverCss, /nene-cover-sticker\.png/);
 });
 
-test("cover skin keeps the approved Oswald title size and darker color", () => {
+test("cover skin keeps the approved Oswald title size, position, and darker color", () => {
   assert.match(mainSource, /coverPersonalization\.css/);
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
     /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*font-size:\s*34px[^}]*writing-mode:\s*vertical-rl/s,
   );
-  assert.match(coverCss, /\.page-cover-sticker\s*\{/);
   assert.doesNotMatch(coverCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
-});
-
-test("cover sticker asset is the exact supplied transparent PNG", () => {
-  assert.equal(existsSync(stickerPath), true);
-  const bytes = readFileSync(stickerPath);
-  assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
-  assert.equal(bytes.readUInt32BE(16), 500);
-  assert.equal(bytes.readUInt32BE(20), 318);
-  assert.equal(
-    createHash("sha256").update(bytes).digest("hex"),
-    "316f902edd01f480cfdae289df613fcec79d7c96183ef528b57598085fb43458",
-  );
 });
