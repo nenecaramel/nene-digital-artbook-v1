@@ -20,3 +20,6 @@ tmp/
 *.p12
 secrets/
 .artbook-editor/
+
+# Vercel local project metadata
+.vercel/
