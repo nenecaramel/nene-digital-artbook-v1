@@ -32,6 +32,17 @@ function appendSpan(surface: HTMLElement, className: string, text: string): HTML
   return node;
 }
 
+function appendCoverSticker(surface: HTMLElement): HTMLImageElement {
+  const image = surface.ownerDocument.createElement("img");
+  image.className = "page-cover-sticker";
+  image.src = "/nene-cover-sticker.png";
+  image.alt = "";
+  image.draggable = false;
+  image.setAttribute("aria-hidden", "true");
+  surface.append(image);
+  return image;
+}
+
 function formatIndexPageNumber(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
@@ -162,29 +173,31 @@ function renderStructuralSurface(
 
   switch (page.kind) {
     case "front-cover-outer": {
-      appendSpan(surface, "page-cover-title", "NENE");
-      appendSpan(surface, "page-cover-years", `${book.yearRange.start}—${book.yearRange.end}`);
-      // Explicitly non-final fixture sticker. Task 10 replaces this one asset.
-      const sticker = appendSpan(surface, "page-cover-sticker-placeholder", "N");
-      sticker.dataset.placeholder = "sticker";
-      sticker.setAttribute("aria-hidden", "true");
+      appendSpan(surface, "page-cover-title", "NENE ARTBOOK");
+      appendCoverSticker(surface);
       break;
     }
     case "title-recto":
       appendSpan(surface, "page-title-mark", "NENE");
-      appendSpan(surface, "page-title-year", String(book.yearRange.start));
+      appendSpan(surface, "page-title-year", String(book.yearRange.end));
       break;
     case "index":
       renderIndex(surface, book);
       break;
     case "year-divider":
       if (page.ref.type === "year-divider") {
-        appendSpan(surface, "page-year-number", String(page.ref.year));
+        const year = appendSpan(surface, "page-year-number", String(page.ref.year));
+        year.dataset.pencilText = String(page.ref.year);
       }
       break;
     case "layout":
       renderLayout(surface, page, lookup);
       break;
+    case "final-soft-recto": {
+      const note = appendSpan(surface, "page-final-note", "still drawing.");
+      note.dataset.pencilText = "still drawing.";
+      break;
+    }
     case "back-cover-outer":
       appendSpan(surface, "page-cover-mark", "NENE");
       break;
