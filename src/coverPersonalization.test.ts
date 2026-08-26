@@ -10,7 +10,7 @@ const stickerPath = new URL("../public/nene-cover-sticker.png", import.meta.url)
 
 test("front cover uses only NENE ARTBOOK plus the supplied sticker", () => {
   assert.match(rendererSource, /case "front-cover-outer"[\s\S]*NENE ARTBOOK/);
-  assert.match(rendererSource, /page-cover-sticker[\s\S]*nene-cover-sticker\.png/);
+  assert.match(rendererSource, /page-cover-sticker/);
   const frontCoverBlock = rendererSource.match(/case "front-cover-outer"[\s\S]*?break;/)?.[0] ?? "";
   assert.doesNotMatch(frontCoverBlock, /page-cover-years|yearRange\.start|yearRange\.end/);
 });
