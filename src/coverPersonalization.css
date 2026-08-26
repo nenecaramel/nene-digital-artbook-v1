@@ -5,15 +5,15 @@
 
 .page-cover-title {
   position: absolute;
-  top: 84px;
-  right: 54px;
+  top: 102px;
+  right: 72px;
   left: auto;
   width: auto;
   margin: 0;
   font-family: "Oswald", sans-serif;
   font-weight: 650;
-  color: #75505a;
-  font-size: 34px;
+  color: #68464f;
+  font-size: 42px;
   line-height: 1;
   letter-spacing: .055em;
   text-align: left;
@@ -26,6 +26,7 @@
   position: absolute;
   top: 246px;
   left: 188px;
+  z-index: 3;
   display: block;
   width: 222px;
   height: auto;
@@ -45,7 +46,7 @@
 
 .closed-shell__face--front .page-cover-title::after {
   content: "NENE ARTBOOK";
-  font-size: 34px;
+  font-size: 42px;
 }
 
 .closed-shell__face--front .page-cover-years {
@@ -60,9 +61,12 @@
   display: block;
   width: 222px;
   height: 142px;
+  padding: 0;
   transform: rotate(1.25deg);
+  border: 0;
   border-radius: 0;
   color: transparent;
   background: transparent url("/nene-cover-sticker.png") center / contain no-repeat;
+  box-shadow: none;
   font-size: 0;
 }
