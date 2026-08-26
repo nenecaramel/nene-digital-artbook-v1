@@ -7,6 +7,8 @@ const rendererSource = readFileSync(new URL("./book/bookPageRenderer.ts", import
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const coverCssUrl = new URL("./coverPersonalization.css", import.meta.url);
 const coverCss = existsSync(coverCssUrl) ? readFileSync(coverCssUrl, "utf8") : "";
+const microCssUrl = new URL("./coverMicroTuning.css", import.meta.url);
+const microCss = existsSync(microCssUrl) ? readFileSync(microCssUrl, "utf8") : "";
 
 test("front cover uses NENE ARTBOOK plus a non-replaced sticker surface", () => {
   assert.match(rendererSource, /case "front-cover-outer"[\s\S]*NENE ARTBOOK/);
@@ -38,31 +40,36 @@ test("embedded sticker is a complete transparent PNG at its display resolution",
 });
 
 test("real cover and reset shell use the same slightly smaller sticker", () => {
+  assert.match(mainSource, /coverPersonalization\.css[\s\S]*coverMicroTuning\.css/);
   assert.match(
-    coverCss,
-    /\.page-cover-sticker\s*\{[^}]*width:\s*212px[^}]*height:\s*135px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*contain/s,
+    microCss,
+    /\.page-cover-sticker,\s*\n\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*width:\s*212px[^}]*height:\s*135px/s,
   );
   assert.match(
     coverCss,
-    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*width:\s*212px[^}]*height:\s*135px[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*box-shadow:\s*none/s,
+    /\.page-cover-sticker\s*\{[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*contain/s,
   );
   assert.match(
     coverCss,
-    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*"NENE ARTBOOK"[^}]*font-size:\s*36px/s,
+    /\.closed-shell__face--front \.page-cover-sticker-placeholder\s*\{[^}]*background:\s*var\(--nene-cover-sticker-image\)[^}]*box-shadow:\s*none/s,
   );
   assert.match(
     coverCss,
     /\.closed-shell__face--front \.page-cover-years\s*\{[^}]*display:\s*none/s,
   );
-  assert.doesNotMatch(coverCss, /nene-cover-sticker\.png/);
+  assert.doesNotMatch(coverCss + microCss, /nene-cover-sticker\.png/);
 });
 
-test("cover skin keeps the approved Oswald position and darker color with a tiny size increase", () => {
-  assert.match(mainSource, /coverPersonalization\.css/);
+test("cover title keeps its approved position and darker color with a tiny size increase on both cover renderers", () => {
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
-    /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*font-size:\s*36px[^}]*writing-mode:\s*vertical-rl/s,
+    /\.page-cover-title\s*\{[^}]*top:\s*102px[^}]*right:\s*72px[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#68464f[^}]*writing-mode:\s*vertical-rl/s,
   );
-  assert.doesNotMatch(coverCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
+  assert.match(microCss, /\.page-cover-title\s*\{[^}]*font-size:\s*36px/s);
+  assert.match(
+    microCss,
+    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*font-size:\s*36px/s,
+  );
+  assert.doesNotMatch(coverCss + microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
 });
