@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 const rendererSource = readFileSync(new URL("./book/bookPageRenderer.ts", import.meta.url), "utf8");
-const assemblySource = readFileSync(new URL("./BookAssembly.tsx", import.meta.url), "utf8");
+const shellProxySource = readFileSync(new URL("./shellTabProxy.ts", import.meta.url), "utf8");
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const coverCssUrl = new URL("./coverPersonalization.css", import.meta.url);
 const coverCss = existsSync(coverCssUrl) ? readFileSync(coverCssUrl, "utf8") : "";
@@ -61,7 +61,7 @@ test("real cover and reset shell use the same slightly smaller sticker", () => {
   assert.doesNotMatch(coverCss + microCss, /nene-cover-sticker\.png/);
 });
 
-test("real cover and reset shell render the same real NENE ARTBOOK title", () => {
+test("reset shell normalizes its title to the same real NENE ARTBOOK text and skin", () => {
   assert.match(coverCss, /family=Oswald:wght@650/);
   assert.match(
     coverCss,
@@ -69,9 +69,16 @@ test("real cover and reset shell render the same real NENE ARTBOOK title", () =>
   );
   assert.match(microCss, /\.page-cover-title\s*\{[^}]*font-size:\s*36px/s);
   assert.match(
-    assemblySource,
-    /closed-shell__face closed-shell__face--front[\s\S]*className="page-cover-title">NENE ARTBOOK<\/span>/,
+    shellProxySource,
+    /title\.textContent\s*=\s*"NENE ARTBOOK"/,
   );
-  assert.doesNotMatch(coverCss + microCss, /\.page-cover-title::after/);
-  assert.doesNotMatch(coverCss + microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
+  assert.match(
+    microCss,
+    /\.closed-shell__face--front \.page-cover-title\s*\{[^}]*font-size:\s*36px/s,
+  );
+  assert.match(
+    microCss,
+    /\.closed-shell__face--front \.page-cover-title::after\s*\{[^}]*content:\s*none/s,
+  );
+  assert.doesNotMatch(microCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
 });
