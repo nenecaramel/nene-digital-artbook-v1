@@ -1,6 +1,10 @@
 import * as pageFlipModule from "page-flip";
 import { buildPhysicalLeafFrameClip, type LeafClipRole } from "./physicalLeafClip";
-import { syncPhysicalTabFacesForFrame, type PhysicalTabFramePoint } from "./physicalTabFrameSync";
+import {
+  syncPhysicalTabFacesForFrame,
+  terminalParkedFinalTabBand,
+  type PhysicalTabFramePoint,
+} from "./physicalTabFrameSync";
 import {
   buildTerminalBackCoverBottomClip,
   type TerminalTabBand,
@@ -116,20 +120,6 @@ function applyPhysicalLeafFrameClip(
   element.style.setProperty("-webkit-clip-path", clip);
 }
 
-function visibleTerminalTabBand(page: PhysicalLeafPage | null): TerminalTabBand | null {
-  if (!page) return null;
-  const tab = page
-    .getElement()
-    .querySelector<HTMLElement>(
-      '.physical-tab[data-tab-kind="final"][data-tab-id]',
-    );
-  if (!tab || tab.style.visibility === "hidden") return null;
-
-  const centerY = cssNumber(tab, "--tab-center-y");
-  if (centerY === null) return null;
-  return { centerY, height: TAB_VISUAL_HEIGHT };
-}
-
 function applyTerminalBackCoverBottomClip(
   page: PhysicalLeafPage | null,
   pageWidth: number,
@@ -172,9 +162,10 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
     originalDrawFrame();
     const calculation = flipController.getCalculation();
     const pageWidth = render.getRect().pageWidth;
+    const flippingElement = render.flippingPage?.getElement() ?? null;
 
     syncPhysicalTabFacesForFrame(host, {
-      flipping: render.flippingPage?.getElement() ?? null,
+      flipping: flippingElement,
       bottom: render.bottomPage?.getElement() ?? null,
       flippingRevealArea: validRevealArea(calculation),
       pageWidth,
@@ -187,14 +178,15 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
     applyPhysicalLeafFrameClip(render.flippingPage, "flipping", pageWidth);
     applyPhysicalLeafFrameClip(render.bottomPage, "bottom", pageWidth);
 
-    // Preserve PageFlip's exact END moving-leaf polygon. Extend only the
-    // bottom inside back cover with its physical fore-edge, and while the
-    // moving END face still wins leave that 30px band clear so the hard board
-    // cannot visually split the tab through its middle.
+    // Preserve PageFlip's exact END moving-leaf polygon. The only terminal
+    // exception is before fold handoff, when the visible END winner is still
+    // the parked right recto underneath the bottom hard-cover fore-edge. Clear
+    // that 30px band only for that static winner; once the moving face wins,
+    // restore the complete 28px fore-edge immediately.
     applyTerminalBackCoverBottomClip(
       render.bottomPage,
       pageWidth,
-      visibleTerminalTabBand(render.flippingPage),
+      terminalParkedFinalTabBand(host, flippingElement, TAB_VISUAL_HEIGHT),
     );
   };
 }
