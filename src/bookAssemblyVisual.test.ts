@@ -2,10 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-const assemblyCss = readFileSync(new URL("./assembly.css", import.meta.url), "utf8");
 const correctionsCss = readFileSync(new URL("./assemblyCorrections.css", import.meta.url), "utf8");
 const bookAssemblySource = readFileSync(new URL("./BookAssembly.tsx", import.meta.url), "utf8");
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+const personalizationUrl = new URL("./personalization.css", import.meta.url);
+const personalizationCss = existsSync(personalizationUrl)
+  ? readFileSync(personalizationUrl, "utf8")
+  : "";
+const coverStickerUrl = new URL("../public/nene-cover-sticker.png", import.meta.url);
 const proxyUrl = new URL("./shellTabProxy.ts", import.meta.url);
 const proxySource = existsSync(proxyUrl) ? readFileSync(proxyUrl, "utf8") : "";
 
@@ -40,22 +44,24 @@ test("whole-book reset keeps every tab on its own leaf depth inside the closed p
   assert.doesNotMatch(proxySource, /drawShadow|maxShadowOpacity|boxShadow|box-shadow/);
 });
 
-test("personalized cover and pencil typography are applied without changing mechanics", () => {
-  assert.match(assemblyCss, /family=Nanum\+Pen\+Script/);
-  assert.match(assemblyCss, /family=Oswald:wght@650/);
-  assert.match(assemblyCss, /family=Patrick\+Hand/);
+test("personalized cover and pencil typography are applied in a late visual layer", () => {
+  assert.match(personalizationCss, /family=Nanum\+Pen\+Script/);
+  assert.match(personalizationCss, /family=Oswald:wght@650/);
+  assert.match(personalizationCss, /family=Patrick\+Hand/);
   assert.match(
-    assemblyCss,
+    personalizationCss,
     /\.page-cover-title\s*\{[^}]*font-family:\s*"Oswald"[^}]*font-weight:\s*650[^}]*color:\s*#75505a/s,
   );
   assert.match(
-    assemblyCss,
+    personalizationCss,
     /\.page-year-number\s*\{[^}]*font-family:\s*"Nanum Pen Script"/s,
   );
   assert.match(
-    assemblyCss,
+    personalizationCss,
     /\.page-final-note\s*\{[^}]*font-family:\s*"Nanum Pen Script"/s,
   );
+  assert.match(mainSource, /import "\.\/fiveFixes\.css";\s*import "\.\/personalization\.css";/s);
+  assert.equal(existsSync(coverStickerUrl), true);
   assert.match(bookAssemblySource, /NENE ARTBOOK/);
   assert.match(bookAssemblySource, /nene-cover-sticker\.png/);
 });
