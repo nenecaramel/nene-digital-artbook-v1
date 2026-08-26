@@ -73,6 +73,11 @@ function cropObjectPosition(artwork: Artwork): string {
   return `${centerX * 100}% ${centerY * 100}%`;
 }
 
+function displayArtworkSrc(pageSrc: string): string {
+  if (!pageSrc.startsWith("/artworks/")) return pageSrc;
+  return `/artworks-display/${pageSrc.slice("/artworks/".length)}`;
+}
+
 function renderLayout(
   surface: HTMLElement,
   page: BookPage,
@@ -107,7 +112,15 @@ function renderLayout(
 
     const image = surface.ownerDocument.createElement("img");
     image.className = "artwork-image";
-    image.src = artwork.pageSrc;
+    const originalSrc = artwork.pageSrc;
+    const displaySrc = displayArtworkSrc(originalSrc);
+    image.dataset.originalSrc = originalSrc;
+    image.src = displaySrc;
+    if (displaySrc !== originalSrc) {
+      image.addEventListener("error", () => {
+        if (image.getAttribute("src") !== originalSrc) image.src = originalSrc;
+      }, { once: true });
+    }
     image.alt = "";
     image.draggable = false;
     image.style.display = "block";
