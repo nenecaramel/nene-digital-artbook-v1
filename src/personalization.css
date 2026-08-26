@@ -1,0 +1,110 @@
+@import url("https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Oswald:wght@650&family=Patrick+Hand&display=swap");
+
+/* Personal visual skin only. Mechanics, paper geometry, clipping, navigation,
+   shadows, tab ownership and hit areas remain owned by the earlier layers. */
+
+.page-cover-title {
+  position: absolute;
+  top: 84px;
+  right: 54px;
+  left: auto;
+  width: auto;
+  margin: 0;
+  font-family: "Oswald", sans-serif;
+  font-weight: 650;
+  color: #75505a;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: .055em;
+  text-align: left;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: nowrap;
+}
+
+.page-cover-sticker {
+  position: absolute;
+  top: 246px;
+  left: 188px;
+  display: block;
+  width: 222px;
+  height: auto;
+  transform: rotate(1.25deg);
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.page-year-number {
+  font-family: "Nanum Pen Script", cursive;
+  font-size: 74px;
+  font-weight: 400;
+  color: rgba(58, 54, 51, .88);
+  letter-spacing: .005em;
+  text-shadow:
+    .28px 0 rgba(39, 36, 34, .26),
+    -.22px .26px rgba(105, 96, 89, .18),
+    .14px .42px rgba(49, 45, 42, .16);
+  mix-blend-mode: multiply;
+}
+
+.page-final-note {
+  position: absolute;
+  right: 92px;
+  bottom: 108px;
+  font-family: "Nanum Pen Script", cursive;
+  font-size: 34px;
+  font-weight: 400;
+  color: rgba(65, 60, 56, .78);
+  line-height: 1;
+  letter-spacing: .01em;
+  transform: rotate(-1deg);
+  text-shadow:
+    .22px 0 rgba(42, 38, 36, .20),
+    -.18px .22px rgba(108, 99, 92, .14),
+    .12px .34px rgba(51, 47, 44, .12);
+  mix-blend-mode: multiply;
+}
+
+.physical-tab__visual {
+  font-family: "Patrick Hand", cursive;
+  font-weight: 400;
+  color: rgba(56, 53, 50, .86);
+  text-shadow: .18px .14px rgba(43, 40, 37, .13);
+}
+
+.physical-tab[data-tab-id="tab:index"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:index"] .physical-tab__visual {
+  background: #d8d9f0;
+}
+
+.physical-tab[data-tab-id="tab:year:2020"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:year:2020"] .physical-tab__visual {
+  background: #f4f4f2;
+}
+
+.physical-tab[data-tab-id="tab:year:2023"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:year:2023"] .physical-tab__visual {
+  background: #cfe1f3;
+}
+
+.physical-tab[data-tab-id="tab:year:2024"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:year:2024"] .physical-tab__visual {
+  background: #d1e8e3;
+}
+
+.physical-tab[data-tab-id="tab:year:2025"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:year:2025"] .physical-tab__visual {
+  background: #f4f4f2;
+}
+
+.physical-tab[data-tab-id="tab:year:2026"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:year:2026"] .physical-tab__visual {
+  background: #d8d9f0;
+}
+
+.physical-tab[data-tab-id="tab:final"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-id="tab:final"] .physical-tab__visual {
+  background: #cfe1f3;
+}
