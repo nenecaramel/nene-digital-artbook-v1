@@ -5,6 +5,11 @@ import {
 
 type Point = readonly [number, number];
 
+export type TerminalTabBand = {
+  centerY: number;
+  height: number;
+};
+
 const CSS_NUMBER = "-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?";
 const CSS_POINT = new RegExp(`(${CSS_NUMBER})px\\s+(${CSS_NUMBER})px`, "gi");
 
@@ -40,40 +45,83 @@ function closedPath(points: readonly Point[]): string {
 
 function overhangRect(
   pageWidth: number,
-  pageHeight: number,
+  y1: number,
+  y2: number,
   overhang: number,
   windingSign: number,
 ): Point[] {
   const x2 = pageWidth + overhang;
   const positive: Point[] = [
-    [pageWidth, 0],
-    [x2, 0],
-    [x2, pageHeight],
-    [pageWidth, pageHeight],
+    [pageWidth, y1],
+    [x2, y1],
+    [x2, y2],
+    [pageWidth, y2],
   ];
   if (windingSign >= 0) return positive;
   return [
-    [pageWidth, 0],
-    [pageWidth, pageHeight],
-    [x2, pageHeight],
-    [x2, 0],
+    [pageWidth, y1],
+    [pageWidth, y2],
+    [x2, y2],
+    [x2, y1],
   ];
+}
+
+function overhangPaths(
+  pageWidth: number,
+  pageHeight: number,
+  overhang: number,
+  windingSign: number,
+  visibleTabBand: TerminalTabBand | null,
+): string[] {
+  if (
+    !visibleTabBand ||
+    !Number.isFinite(visibleTabBand.centerY) ||
+    !Number.isFinite(visibleTabBand.height) ||
+    visibleTabBand.height <= 0
+  ) {
+    return [closedPath(overhangRect(pageWidth, 0, pageHeight, overhang, windingSign))];
+  }
+
+  const halfHeight = visibleTabBand.height / 2;
+  const gapStart = Math.max(0, visibleTabBand.centerY - halfHeight);
+  const gapEnd = Math.min(pageHeight, visibleTabBand.centerY + halfHeight);
+  if (gapStart >= gapEnd) {
+    return [closedPath(overhangRect(pageWidth, 0, pageHeight, overhang, windingSign))];
+  }
+
+  const paths: string[] = [];
+  if (gapStart > 0) {
+    paths.push(closedPath(overhangRect(pageWidth, 0, gapStart, overhang, windingSign)));
+  }
+  if (gapEnd < pageHeight) {
+    paths.push(closedPath(overhangRect(pageWidth, gapEnd, pageHeight, overhang, windingSign)));
+  }
+  return paths;
 }
 
 /**
  * Keep PageFlip's bottom-page reveal polygon intact and add only the physical
- * hard-cover fore-edge that exists outside the 720px paper width.
+ * hard-cover fore-edge that exists outside the 720px paper width. While the
+ * visible END tab still belongs to the moving leaf, leave its 30px band clear
+ * in that added fore-edge so the cover cannot split the physical tab in two.
  */
 export function buildTerminalBackCoverBottomClip(
   originalClip: string,
   pageWidth: number,
   pageHeight = DESIGN_PAGE_HEIGHT,
   overhang = HARD_COVER_FORE_EDGE_OVERHANG,
+  visibleTabBand: TerminalTabBand | null = null,
 ): string {
   const revealPoints = polygonPoints(originalClip);
   if (!revealPoints || overhang <= 0) return originalClip;
 
   const winding = signedArea(revealPoints);
-  const edgePoints = overhangRect(pageWidth, pageHeight, overhang, winding);
-  return `path("${closedPath(revealPoints)} ${closedPath(edgePoints)}")`;
+  const edgePaths = overhangPaths(
+    pageWidth,
+    pageHeight,
+    overhang,
+    winding,
+    visibleTabBand,
+  );
+  return `path("${closedPath(revealPoints)}${edgePaths.length ? ` ${edgePaths.join(" ")}` : ""}")`;
 }
