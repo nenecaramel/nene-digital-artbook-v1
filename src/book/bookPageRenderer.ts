@@ -176,7 +176,7 @@ function renderStructuralSurface(
     }
     case "title-recto":
       appendSpan(surface, "page-title-mark", "NENE");
-      appendSpan(surface, "page-title-year", String(book.yearRange.start));
+      appendSpan(surface, "page-title-year", String(book.yearRange.end));
       break;
     case "index":
       renderIndex(surface, book);
@@ -188,6 +188,9 @@ function renderStructuralSurface(
       break;
     case "layout":
       renderLayout(surface, page, lookup);
+      break;
+    case "final-soft-recto":
+      appendSpan(surface, "page-final-note", "still drawing...");
       break;
     case "back-cover-outer":
       appendSpan(surface, "page-cover-mark", "NENE");
