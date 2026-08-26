@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 const rendererSource = readFileSync(new URL("./book/bookPageRenderer.ts", import.meta.url), "utf8");
@@ -51,15 +52,14 @@ test("cover skin keeps the approved Oswald title size and darker color", () => {
   assert.doesNotMatch(coverCss, /physical-tab|drawShadow|maxShadowOpacity|page-year-number|page-final-note/);
 });
 
-test("cover sticker asset is a usable transparent PNG", () => {
+test("cover sticker asset is the exact supplied transparent PNG", () => {
   assert.equal(existsSync(stickerPath), true);
   const bytes = readFileSync(stickerPath);
   assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
-  assert.ok(bytes.readUInt32BE(16) >= 200);
-  assert.ok(bytes.readUInt32BE(20) >= 120);
-
-  const colorType = bytes[25];
-  const directAlpha = colorType === 4 || colorType === 6;
-  const indexedTransparency = colorType === 3 && bytes.includes(Buffer.from("tRNS"));
-  assert.equal(directAlpha || indexedTransparency, true, "PNG must preserve transparency");
+  assert.equal(bytes.readUInt32BE(16), 500);
+  assert.equal(bytes.readUInt32BE(20), 318);
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    "316f902edd01f480cfdae289df613fcec79d7c96183ef528b57598085fb43458",
+  );
 });
