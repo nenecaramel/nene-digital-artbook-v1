@@ -6,6 +6,7 @@ import type {
   SaveBlankInput,
 } from "./editorApi";
 import type { BookLayoutEntry } from "../book/bookModel";
+import { LAYOUT_LABELS } from "./editorLabels";
 
 // Form types and pure helpers for the editor page, kept apart from the React component.
 
@@ -105,13 +106,13 @@ export function authoritativeImageExtension(format: AnalyzeResult["format"]): ".
 export function parseOptionalInteger(value: string, label: string): number | undefined {
   if (value.trim() === "") return undefined;
   const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error(`${label} must be an integer`);
+  if (!Number.isInteger(parsed)) throw new Error(`${label}要填整数`);
   return parsed;
 }
 
 export function parseRequiredInteger(value: string, label: string): number {
   const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error(`${label} must be an integer`);
+  if (!Number.isInteger(parsed)) throw new Error(`${label}要填整数`);
   return parsed;
 }
 
@@ -130,10 +131,10 @@ export function makeIntent(
 ): AuthoringIntent {
   if (kind === "section-end") return { kind, sectionYear };
   if (kind === "before" || kind === "after") {
-    if (!target) throw new Error("Choose a layout target");
+    if (!target) throw new Error("请选择目标版面");
     return { kind, layoutId: target, sectionYear };
   }
-  if (!target) throw new Error("Choose a sibling layout");
+  if (!target) throw new Error("请选择要并排的单页");
   return { kind, siblingLayoutId: target, sectionYear };
 }
 
@@ -143,7 +144,7 @@ export function makeBlankIntent(
   sectionYear: number,
 ): SaveBlankInput["intent"] {
   if (kind === "section-end") return { kind, sectionYear };
-  if (!target) throw new Error("Choose a layout target");
+  if (!target) throw new Error("请选择目标版面");
   return { kind, layoutId: target, sectionYear };
 }
 
@@ -153,7 +154,7 @@ export function displayDate(artwork: EditorState["artworks"][number]): string {
 }
 
 export function layoutLabel(layout: BookLayoutEntry["layout"]): string {
-  return layout === "blank" ? "Blank Page" : layout;
+  return LAYOUT_LABELS[layout] ?? layout;
 }
 
 export function artworkTitle(artwork: EditorState["artworks"][number] | undefined, artworkId: string): string {
@@ -223,4 +224,29 @@ export function isSimpleEditableLayout(layout: BookLayoutEntry | undefined): boo
 
 export function isArtworkLayout(value: EditArtworkForm["layout"]): value is ArtworkLayout {
   return value === "full" || value === "single" || value === "spread-full" || value === "spread-margin";
+}
+
+const ASCII_SLUG = /[a-z0-9]/;
+
+/**
+ * Suggested artwork id: `YYYY-MM-DD-name` when the full date is known, otherwise `name`.
+ * The name comes from the title when it has Latin letters or digits, else from the file name.
+ */
+export function suggestedArtworkId(args: {
+  title: string;
+  fileName: string;
+  dateYear: string;
+  dateMonth: string;
+  dateDay: string;
+}): string {
+  const titleSlug = args.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const name = ASCII_SLUG.test(titleSlug) ? titleSlug : slugify(args.fileName);
+  const year = Number(args.dateYear);
+  const month = Number(args.dateMonth);
+  const day = Number(args.dateDay);
+  if ([year, month, day].every((value) => Number.isInteger(value) && value > 0) && args.dateMonth.trim() && args.dateDay.trim()) {
+    const prefix = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    return name.startsWith(prefix) ? name : `${prefix}-${name}`;
+  }
+  return name;
 }

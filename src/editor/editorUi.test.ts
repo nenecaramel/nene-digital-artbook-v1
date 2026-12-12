@@ -284,7 +284,7 @@ test("initial load groups the current state and uses the resolved preview URL", 
   const setup = createApi();
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
-    assert.match(mounted.container.textContent ?? "", /Local Artbook Editor/);
+    assert.match(mounted.container.textContent ?? "", /NENE 作品集编辑器/);
     assert.match(mounted.container.textContent ?? "", /2023/);
     const preview = mounted.container.querySelector<HTMLAnchorElement>("a[data-testid='preview-link']")!;
     assert.equal(preview.href, "http://127.0.0.1:6001/");
@@ -420,7 +420,7 @@ test("editing a simple artwork exposes no id editor and suggests a same-extensio
     await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editSectionYear']")!, "2025");
     assert.equal(
       mounted.container.querySelector<HTMLElement>("[data-testid='edit-proposed-path']")?.textContent,
-      "Proposed destination: 2025/existing.png",
+      "保存位置：2025/existing.png",
     );
     await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Edited Existing");
     await act(async () => {
@@ -509,7 +509,7 @@ test("complex artwork selection is visibly read-only in the edit workflow", asyn
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
     await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "complex-only");
-    assert.match(mounted.container.querySelector<HTMLElement>("[data-testid='edit-readonly']")?.textContent ?? "", /read-only|complex/i);
+    assert.match(mounted.container.querySelector<HTMLElement>("[data-testid='edit-readonly']")?.textContent ?? "", /只能查看/);
     assert.equal(mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")?.disabled, true);
     assert.equal(setup.calls.editArtwork.length, 0);
   } finally {
@@ -658,7 +658,7 @@ test("complex layouts are opaque read-only cards but remain draggable as whole u
     const card = mounted.container.querySelector<HTMLElement>("[data-layout-id='complex-layout']")!;
     assert.equal(card.dataset.opaque, "true");
     assert.equal(card.draggable, true);
-    assert.match(card.textContent ?? "", /Read-only/);
+    assert.match(card.textContent ?? "", /只读/);
     assert.equal(card.querySelector("button"), null);
     assert.match(card.textContent ?? "", /Existing/);
   } finally {
@@ -765,4 +765,53 @@ test("object URLs are revoked when replacing a file, after save, and on unmount"
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.ok(urls.includes("revoke:blob:test-2"));
   mounted.cleanup();
+});
+
+test("new artwork id and path follow the title and date until edited by hand", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    const field = (name: string) => mounted.container.querySelector<HTMLInputElement>(`input[name='${name}']`)!;
+    await chooseFile(mounted.dom, mounted.container.querySelector<HTMLInputElement>("input[type='file']")!, new mounted.dom.window.File([PNG_BYTES], "IMG 0042.png", { type: "image/png" }));
+    assert.equal(field("artworkId").value, "img-0042");
+    assert.equal(field("destinationRelativePath").value, "2023/img-0042.png");
+
+    await changeValue(field("title"), "Blue Hour");
+    await changeValue(field("dateMonth"), "8");
+    await changeValue(field("dateDay"), "3");
+    assert.equal(field("artworkId").value, "2023-08-03-blue-hour");
+    assert.equal(field("destinationRelativePath").value, "2023/2023-08-03-blue-hour.png");
+
+    await changeValue(field("title"), "蓝色时刻");
+    assert.equal(field("artworkId").value, "2023-08-03-img-0042");
+
+    await changeValue(field("artworkId"), "my-id");
+    await changeValue(field("title"), "Other");
+    assert.equal(field("artworkId").value, "my-id");
+    assert.equal(field("destinationRelativePath").value, "2023/my-id.png");
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("layout cards set the insert position and open an artwork for editing", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    const card = mounted.container.querySelector<HTMLElement>("[data-layout-id='blank-layout']")!;
+    await act(async () => {
+      card.querySelector<HTMLButtonElement>("button[data-testid='card-insert-after']")!.click();
+    });
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='insertionKind']")?.value, "after");
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='insertionTarget']")?.value, "blank-layout");
+    assert.match(card.className, /is-insert-target/);
+
+    const secondCard = mounted.container.querySelector<HTMLElement>("[data-layout-id='right-layout']")!;
+    await act(async () => {
+      secondCard.querySelector<HTMLButtonElement>("button[data-testid='card-edit']")!.click();
+    });
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")?.value, "second");
+  } finally {
+    mounted.cleanup();
+  }
 });
