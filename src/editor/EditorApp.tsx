@@ -9,7 +9,6 @@ import React, {
 import {
   editorApi,
   type AnalyzeResult,
-  type AuthoringIntent,
   type EditorApi,
   type EditorState,
   type EditArtworkInput,
@@ -18,6 +17,39 @@ import {
   type SaveBlankInput,
 } from "./editorApi";
 import type { BookLayoutEntry, YearSection } from "../book/bookModel";
+
+import {
+  emptyArtworkForm,
+  emptyEditArtworkForm,
+  emptyBlankForm,
+  errorMessage,
+  sourceImageExtension,
+  authoritativeImageExtension,
+  parseOptionalInteger,
+  parseRequiredInteger,
+  layoutSupportsPairing,
+  layoutSupportsSinglePage,
+  makeIntent,
+  makeBlankIntent,
+  displayDate,
+  layoutLabel,
+  artworkTitle,
+  initialYear,
+  relativeArtworkPath,
+  suggestedYearPath,
+  artworkOwners,
+  editableLayoutForArtwork,
+  editFormFromArtwork,
+  isSimpleEditableLayout,
+  isArtworkLayout,
+  suggestedArtworkId,
+  type EditorStatus,
+  type ArtworkLayout,
+  type ArtworkForm,
+  type EditArtworkForm,
+  type BlankForm,
+} from "./editorForms";
+import { INSERTION_LABELS, LAYOUT_LABELS, STATUS_LABELS } from "./editorLabels";
 
 export type { EditorApi } from "./editorApi";
 
@@ -31,226 +63,10 @@ const browserObjectUrlApi: ObjectUrlApi = {
   revokeObjectURL: (url) => URL.revokeObjectURL(url),
 };
 
-type EditorStatus = "loading" | "ready" | "analyzing" | "saving" | "reordering";
-type ArtworkLayout = SaveArtworkInput["layout"];
-type InsertionKind = "section-end" | "before" | "after" | "left-of" | "right-of";
-
-type ArtworkForm = {
-  title: string;
-  dateYear: string;
-  dateMonth: string;
-  dateDay: string;
-  sectionYear: string;
-  artworkId: string;
-  destinationRelativePath: string;
-  layout: ArtworkLayout;
-  insertionKind: InsertionKind;
-  insertionTarget: string;
-};
-
-type EditArtworkForm = {
-  artworkId: string;
-  title: string;
-  dateYear: string;
-  dateMonth: string;
-  dateDay: string;
-  sectionYear: string;
-  destinationRelativePath: string;
-  layout: ArtworkLayout | "";
-};
-
-type BlankForm = {
-  sectionYear: string;
-  layoutId: string;
-  insertionKind: Exclude<InsertionKind, "left-of" | "right-of">;
-  insertionTarget: string;
-};
-
-const emptyArtworkForm: ArtworkForm = {
-  title: "",
-  dateYear: "",
-  dateMonth: "",
-  dateDay: "",
-  sectionYear: "",
-  artworkId: "",
-  destinationRelativePath: "",
-  layout: "full",
-  insertionKind: "section-end",
-  insertionTarget: "",
-};
-
-const emptyEditArtworkForm: EditArtworkForm = {
-  artworkId: "",
-  title: "",
-  dateYear: "",
-  dateMonth: "",
-  dateDay: "",
-  sectionYear: "",
-  destinationRelativePath: "",
-  layout: "",
-};
-
-const emptyBlankForm: BlankForm = {
-  sectionYear: "",
-  layoutId: "blank-page",
-  insertionKind: "section-end",
-  insertionTarget: "",
-};
-
 export type EditorAppProps = {
   api?: EditorApi;
   objectUrlApi?: ObjectUrlApi;
 };
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function slugify(value: string): string {
-  return value
-    .replace(/\.[^.]+$/, "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "untitled-artwork";
-}
-
-type SourceImageExtension = ".png" | ".jpg" | ".jpeg" | ".webp";
-
-function sourceImageExtension(fileName: string): SourceImageExtension | undefined {
-  const extension = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase();
-  if (extension === "png" || extension === "jpg" || extension === "jpeg" || extension === "webp") {
-    return `.${extension}`;
-  }
-  return undefined;
-}
-
-function authoritativeImageExtension(format: AnalyzeResult["format"]): ".png" | ".jpg" | ".webp" {
-  return format === "jpg" ? ".jpg" : `.${format}`;
-}
-
-function parseOptionalInteger(value: string, label: string): number | undefined {
-  if (value.trim() === "") return undefined;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error(`${label} must be an integer`);
-  return parsed;
-}
-
-function parseRequiredInteger(value: string, label: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error(`${label} must be an integer`);
-  return parsed;
-}
-
-function layoutSupportsPairing(layout: ArtworkLayout): boolean {
-  return layout === "full" || layout === "single";
-}
-
-function layoutSupportsSinglePage(layout: BookLayoutEntry["layout"]): boolean {
-  return layout === "full" || layout === "single";
-}
-
-function makeIntent(
-  kind: InsertionKind,
-  target: string,
-  sectionYear: number,
-): AuthoringIntent {
-  if (kind === "section-end") return { kind, sectionYear };
-  if (kind === "before" || kind === "after") {
-    if (!target) throw new Error("Choose a layout target");
-    return { kind, layoutId: target, sectionYear };
-  }
-  if (!target) throw new Error("Choose a sibling layout");
-  return { kind, siblingLayoutId: target, sectionYear };
-}
-
-function makeBlankIntent(
-  kind: BlankForm["insertionKind"],
-  target: string,
-  sectionYear: number,
-): SaveBlankInput["intent"] {
-  if (kind === "section-end") return { kind, sectionYear };
-  if (!target) throw new Error("Choose a layout target");
-  return { kind, layoutId: target, sectionYear };
-}
-
-function displayDate(artwork: EditorState["artworks"][number]): string {
-  const { year, month, day } = artwork.date;
-  return [year, month, day].filter((part) => part !== undefined).join("-");
-}
-
-function layoutLabel(layout: BookLayoutEntry["layout"]): string {
-  return layout === "blank" ? "Blank Page" : layout;
-}
-
-function artworkTitle(artwork: EditorState["artworks"][number] | undefined, artworkId: string): string {
-  return artwork?.title || artworkId;
-}
-
-function initialYear(state: EditorState): string {
-  return String(state.years[0]?.year ?? "");
-}
-
-function relativeArtworkPath(pageSrc: string | undefined): string {
-  return pageSrc?.startsWith("/artworks/") ? pageSrc.slice("/artworks/".length) : pageSrc ?? "";
-}
-
-function suggestedYearPath(path: string, sectionYear: string): string {
-  if (!sectionYear.trim()) return path;
-  const segments = path.split("/");
-  if (segments.length >= 2 && segments[0]) {
-    segments[0] = sectionYear;
-    return segments.join("/");
-  }
-  return path ? `${sectionYear}/${path}` : "";
-}
-
-function artworkOwners(
-  state: EditorState | null,
-  artworkId: string,
-): Array<{ sectionYear: number; layout: BookLayoutEntry }> {
-  return state?.years.flatMap((section) =>
-    section.layouts.flatMap((layout) =>
-      layout.items.some((item) => item.artworkId === artworkId)
-        ? [{ sectionYear: section.year, layout }]
-        : [],
-    ),
-  ) ?? [];
-}
-
-function editableLayoutForArtwork(state: EditorState | null, artworkId: string): ArtworkLayout | undefined {
-  const owners = artworkOwners(state, artworkId);
-  if (owners.length !== 1 || !isSimpleEditableLayout(owners[0].layout)) return undefined;
-  return owners[0].layout.layout as ArtworkLayout;
-}
-
-function editFormFromArtwork(
-  artwork: EditorState["artworks"][number],
-  layout: ArtworkLayout | "",
-): EditArtworkForm {
-  return {
-    artworkId: artwork.id,
-    title: artwork.title ?? "",
-    dateYear: String(artwork.date.year),
-    dateMonth: artwork.date.month === undefined ? "" : String(artwork.date.month),
-    dateDay: artwork.date.day === undefined ? "" : String(artwork.date.day),
-    sectionYear: String(artwork.sectionYear ?? artwork.date.year),
-    destinationRelativePath: relativeArtworkPath(artwork.pageSrc),
-    layout,
-  };
-}
-
-function isSimpleEditableLayout(layout: BookLayoutEntry | undefined): boolean {
-  return Boolean(
-    layout &&
-    ["full", "single", "spread-full", "spread-margin"].includes(layout.layout) &&
-    layout.items.length === 1,
-  );
-}
-
-function isArtworkLayout(value: EditArtworkForm["layout"]): value is ArtworkLayout {
-  return value === "full" || value === "single" || value === "spread-full" || value === "spread-margin";
-}
 
 export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi }: EditorAppProps) {
   const [state, setState] = useState<EditorState | null>(null);
@@ -266,6 +82,11 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [draggingFile, setDraggingFile] = useState(false);
+  const [artworkIdTouched, setArtworkIdTouched] = useState(false);
+  const [artworkPathTouched, setArtworkPathTouched] = useState(false);
+  const [autoExtension, setAutoExtension] = useState("");
+  const editPanelRef = useRef<HTMLElement>(null);
+  const importPanelRef = useRef<HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
   const analysisRequestRef = useRef(0);
@@ -344,8 +165,56 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     }
   }, [state, blankLayouts, blankForm.insertionKind, blankForm.insertionTarget]);
 
+  /** Fills the id and file path from the title, date and file, unless they were typed by hand. */
+  function withAutoNames(
+    form: ArtworkForm,
+    options: { fileName?: string; extension?: string; idTouched?: boolean; pathTouched?: boolean } = {},
+  ): ArtworkForm {
+    const fileName = options.fileName ?? selectedFile?.name ?? "";
+    const extension = options.extension ?? autoExtension;
+    const idTouched = options.idTouched ?? artworkIdTouched;
+    const pathTouched = options.pathTouched ?? artworkPathTouched;
+    const artworkId = idTouched || !fileName
+      ? form.artworkId
+      : suggestedArtworkId({ title: form.title, fileName, dateYear: form.dateYear, dateMonth: form.dateMonth, dateDay: form.dateDay });
+    const destinationRelativePath = pathTouched || !extension || !artworkId
+      ? form.destinationRelativePath
+      : `${form.sectionYear || currentYear}/${artworkId}${extension}`;
+    return { ...form, artworkId, destinationRelativePath };
+  }
+
   function updateArtworkField(field: keyof ArtworkForm, value: string): void {
-    setArtworkForm((previous) => ({ ...previous, [field]: value }));
+    const idTouched = artworkIdTouched || field === "artworkId";
+    const pathTouched = artworkPathTouched || field === "destinationRelativePath";
+    if (field === "artworkId") setArtworkIdTouched(true);
+    if (field === "destinationRelativePath") setArtworkPathTouched(true);
+    setArtworkForm((previous) => withAutoNames({ ...previous, [field]: value }, { idTouched, pathTouched }));
+  }
+
+  function placeNewArtworkAfter(section: YearSection, layoutId: string): void {
+    setArtworkForm((previous) => withAutoNames({
+      ...previous,
+      sectionYear: String(section.year),
+      insertionKind: "after",
+      insertionTarget: layoutId,
+    }));
+    setError("");
+    setMessage(`新作品会放在 ${section.year} 年第 ${section.layouts.findIndex((layout) => layout.id === layoutId) + 1} 个版面后面`);
+    importPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+
+  function editFromCard(artworkId: string): void {
+    selectEditArtwork(artworkId);
+    editPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
+
+  function targetOptionLabel(layout: BookLayoutEntry, index: number): string {
+    const firstArtwork = layout.items[0] ? artworksById.get(layout.items[0].artworkId) : undefined;
+    const name = layout.layout === "blank"
+      ? "空白页"
+      : layout.items.map((item) => artworkTitle(artworksById.get(item.artworkId), item.artworkId)).join(" + ");
+    const date = firstArtwork ? ` · ${displayDate(firstArtwork)}` : "";
+    return `第 ${index + 1} 个 · ${name}${date} · ${layoutLabel(layout.layout)}`;
   }
 
   function selectEditArtwork(artworkId: string): void {
@@ -412,27 +281,18 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     setAnalysis(null);
     setError("");
     setMessage("");
-    const suggestedId = slugify(file.name);
-    const sourceExtension = sourceImageExtension(file.name);
-    setArtworkForm((previous) => ({
-      ...previous,
-      artworkId: previous.artworkId || suggestedId,
-      destinationRelativePath: previous.destinationRelativePath || (sourceExtension
-        ? `${previous.sectionYear || currentYear}/${suggestedId}${sourceExtension}`
-        : ""),
-    }));
+    const sourceExtension = sourceImageExtension(file.name) ?? "";
+    setAutoExtension(sourceExtension);
+    setArtworkForm((previous) => withAutoNames(previous, { fileName: file.name, extension: sourceExtension }));
     setStatus("analyzing");
     try {
       const nextAnalysis = await api.analyzeArtwork(file);
       if (requestId !== analysisRequestRef.current) return;
       setAnalysis(nextAnalysis);
       if (!sourceExtension) {
-        setArtworkForm((previous) => previous.destinationRelativePath
-          ? previous
-          : {
-              ...previous,
-              destinationRelativePath: `${previous.sectionYear || currentYear}/${suggestedId}${authoritativeImageExtension(nextAnalysis.format)}`,
-            });
+        const analyzedExtension = authoritativeImageExtension(nextAnalysis.format);
+        setAutoExtension(analyzedExtension);
+        setArtworkForm((previous) => withAutoNames(previous, { fileName: file.name, extension: analyzedExtension }));
       }
       setStatus("ready");
     } catch (analyzeError) {
@@ -455,19 +315,22 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
 
   function resetArtworkForm(sectionYear: number): void {
     setArtworkForm({ ...emptyArtworkForm, sectionYear: String(sectionYear), dateYear: String(sectionYear) });
+    setArtworkIdTouched(false);
+    setArtworkPathTouched(false);
+    setAutoExtension("");
   }
 
   async function handleSaveArtwork(): Promise<void> {
     if (busy) return;
     if (!analysis) {
-      setError("Analyze an artwork before saving");
+      setError("请先选一张图片，等读取完成再保存");
       return;
     }
     try {
-      const sectionYear = parseRequiredInteger(artworkForm.sectionYear, "Section year");
-      const dateYear = parseRequiredInteger(artworkForm.dateYear, "True date year");
-      const month = parseOptionalInteger(artworkForm.dateMonth, "True date month");
-      const day = parseOptionalInteger(artworkForm.dateDay, "True date day");
+      const sectionYear = parseRequiredInteger(artworkForm.sectionYear, "放在哪一年");
+      const dateYear = parseRequiredInteger(artworkForm.dateYear, "创作日期的年份");
+      const month = parseOptionalInteger(artworkForm.dateMonth, "创作日期的月份");
+      const day = parseOptionalInteger(artworkForm.dateDay, "创作日期的日");
       const intent = makeIntent(artworkForm.insertionKind, artworkForm.insertionTarget, sectionYear);
       const input: SaveArtworkInput = {
         token: analysis.token,
@@ -486,7 +349,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       setState(nextState);
       clearUpload();
       resetArtworkForm(sectionYear);
-      setMessage("Saved");
+      setMessage("已保存");
       setStatus("ready");
     } catch (saveError) {
       setError(errorMessage(saveError));
@@ -497,10 +360,10 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   async function handleSaveEdit(): Promise<void> {
     if (busy || !selectedEditArtwork || editReadOnly) return;
     try {
-      const sectionYear = parseRequiredInteger(editArtworkForm.sectionYear, "Section year");
-      const dateYear = parseRequiredInteger(editArtworkForm.dateYear, "True date year");
-      const month = parseOptionalInteger(editArtworkForm.dateMonth, "True date month");
-      const day = parseOptionalInteger(editArtworkForm.dateDay, "True date day");
+      const sectionYear = parseRequiredInteger(editArtworkForm.sectionYear, "放在哪一年");
+      const dateYear = parseRequiredInteger(editArtworkForm.dateYear, "创作日期的年份");
+      const month = parseOptionalInteger(editArtworkForm.dateMonth, "创作日期的月份");
+      const day = parseOptionalInteger(editArtworkForm.dateDay, "创作日期的日");
       if (!isArtworkLayout(editArtworkForm.layout)) return;
       const input: EditArtworkInput = {
         artworkId: selectedEditArtwork.id,
@@ -527,7 +390,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         ));
       }
       setEditPathTouched(false);
-      setMessage("Edited");
+      setMessage("修改已保存");
       setStatus("ready");
     } catch (editError) {
       setError(errorMessage(editError));
@@ -557,7 +420,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         : emptyEditArtworkForm);
       setEditPathTouched(false);
       setDeleteConfirmationOpen(false);
-      setMessage("Deleted");
+      setMessage("已删除");
       setStatus("ready");
     } catch (deleteError) {
       setError(errorMessage(deleteError));
@@ -568,7 +431,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   async function handleSaveBlank(): Promise<void> {
     if (busy) return;
     try {
-      const sectionYear = parseRequiredInteger(blankForm.sectionYear || artworkForm.sectionYear, "Section year");
+      const sectionYear = parseRequiredInteger(blankForm.sectionYear || artworkForm.sectionYear, "放在哪一年");
       const input: SaveBlankInput = {
         layout: "blank",
         layoutId: blankForm.layoutId,
@@ -581,7 +444,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       const nextState = await api.saveBlank(input);
       setState(nextState);
       setBlankForm({ ...emptyBlankForm, sectionYear: String(sectionYear) });
-      setMessage("Saved");
+      setMessage("已保存");
       setStatus("ready");
     } catch (saveError) {
       setError(errorMessage(saveError));
@@ -597,7 +460,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     try {
       const nextState = await api.reorderArtwork(input);
       setState(nextState);
-      setMessage("Manifest updated");
+      setMessage("顺序已更新");
     } catch (reorderError) {
       setError(errorMessage(reorderError));
       try {
@@ -638,9 +501,13 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
 
   function renderLayoutCard(section: YearSection, layout: BookLayoutEntry, index: number) {
     const opaque = layout.layout === "feature-pair" || layout.layout === "collage";
+    const isInsertTarget = String(section.year) === artworkForm.sectionYear
+      && artworkForm.insertionKind !== "section-end"
+      && artworkForm.insertionTarget === layout.id;
+    const isEditing = layout.items.some((item) => item.artworkId === editArtworkForm.artworkId);
     return (
       <article
-        className="editor-layout-card"
+        className={`editor-layout-card${isInsertTarget ? " is-insert-target" : ""}${isEditing ? " is-editing" : ""}`}
         key={layout.id}
         data-layout-id={layout.id}
         data-section-year={section.year}
@@ -653,13 +520,12 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         <div className="editor-layout-card__header">
           <span className="editor-order">{index + 1}</span>
           <div>
-            <h3>{layout.id}</h3>
             <span className="editor-layout-type">{layoutLabel(layout.layout)}</span>
           </div>
-          {opaque && <span className="editor-readonly">Read-only</span>}
+          {opaque && <span className="editor-readonly" title="这种版式在这里只能看和拖动，内容要改 JSON">只读</span>}
         </div>
         {layout.layout === "blank" ? (
-          <p className="editor-blank-label">Blank Page</p>
+          <p className="editor-blank-label">空白页</p>
         ) : (
           <div className="editor-layout-items">
             {layout.items.map((item) => {
@@ -671,13 +537,34 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
                   )}
                   <div>
                     <strong>{artworkTitle(artwork, item.artworkId)}</strong>
-                    {artwork && <span>{displayDate(artwork)} · {artwork.sectionYear ?? artwork.date.year}</span>}
-                    {artwork && <span>{artwork.width} × {artwork.height}</span>}
+                    {artwork && <span>{displayDate(artwork)}</span>}
                   </div>
+                  {!opaque && artwork && (
+                    <button
+                      className="editor-card-button"
+                      data-testid="card-edit"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => editFromCard(artwork.id)}
+                    >
+                      编辑
+                    </button>
+                  )}
                 </div>
               );
             })}
           </div>
+        )}
+        {!opaque && (
+          <button
+            className="editor-card-insert"
+            data-testid="card-insert-after"
+            type="button"
+            disabled={busy}
+            onClick={() => placeNewArtworkAfter(section, layout.id)}
+          >
+            {isInsertTarget ? "✓ 新作品会放在这后面" : "＋ 新作品放到这后面"}
+          </button>
         )}
       </article>
     );
@@ -686,13 +573,14 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const targetOptions = artworkForm.insertionKind === "left-of" || artworkForm.insertionKind === "right-of"
     ? pairingTargets
     : ordinaryTargets;
+  const statusText = status === "ready" ? message || STATUS_LABELS.ready : STATUS_LABELS[status];
 
   return (
     <div className="editor-app">
       <header className="editor-header">
         <div>
-          <p className="editor-kicker">Local authoring workspace</p>
-          <h1>Local Artbook Editor</h1>
+          <p className="editor-kicker">只在自己电脑上运行</p>
+          <h1>NENE 作品集编辑器</h1>
         </div>
         {state && (
           <a
@@ -702,24 +590,24 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open Artbook Preview ↗
+            打开作品集预览 ↗
           </a>
         )}
       </header>
 
       <div className="editor-statusbar" data-testid="status" aria-live="polite">
-        <span>{status === "loading" ? "Loading editor state…" : status === "analyzing" ? "Analyzing…" : status === "saving" ? "Saving…" : status === "reordering" ? "Reordering…" : message || "Ready"}</span>
+        <span>{statusText}</span>
         {error && <span className="editor-error" role="alert">{error}</span>}
       </div>
 
       <main className="editor-main">
-        <section className="editor-panel editor-import-panel" aria-labelledby="import-heading">
+        <section className="editor-panel editor-import-panel" aria-labelledby="import-heading" ref={importPanelRef}>
           <div className="editor-panel-heading">
             <div>
-              <p className="editor-kicker">Original bytes stay untouched</p>
-              <h2 id="import-heading">Import artwork</h2>
+              <p className="editor-kicker">原图不会被压缩或改动</p>
+              <h2 id="import-heading">添加新作品</h2>
             </div>
-            {analysis && <span className="editor-analysis-state">Analyzed</span>}
+            {analysis && <span className="editor-analysis-state">图片已读取</span>}
           </div>
 
           <div
@@ -737,39 +625,43 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
               onChange={onFileChange}
             />
             <label htmlFor="artwork-file">
-              <strong>{selectedFile ? "Choose a different file" : "Choose or drop a PNG, JPG, or WebP"}</strong>
-              <span>No conversion, crop, or re-encoding happens here.</span>
+              <strong>{selectedFile ? "换一张图片" : "点这里选图，或把图片拖进来"}</strong>
+              <span>支持 PNG、JPG、WebP</span>
             </label>
           </div>
 
           {selectedFile && (
             <div className="editor-upload-summary">
-              {previewUrl && <img data-testid="upload-preview" src={previewUrl} alt="Temporary artwork preview" />}
+              {previewUrl && <img data-testid="upload-preview" src={previewUrl} alt="新作品预览" />}
               <div>
                 <strong>{selectedFile.name}</strong>
                 {analysis ? (
-                  <dl data-testid="authoritative-metadata" aria-readonly="true">
-                    <div><dt>Server format</dt><dd>{analysis.format}</dd></div>
-                    <div><dt>Dimensions</dt><dd>{analysis.width} × {analysis.height}</dd></div>
-                    <div><dt>Bytes</dt><dd>{analysis.byteLength.toLocaleString()}</dd></div>
-                    <div><dt>SHA-256</dt><dd className="editor-hash">{analysis.sha256}</dd></div>
-                  </dl>
+                  <>
+                    <p className="editor-upload-size">{analysis.width} × {analysis.height} 像素</p>
+                    <details className="editor-details">
+                      <summary>技术信息</summary>
+                      <dl data-testid="authoritative-metadata" aria-readonly="true">
+                        <div><dt>格式</dt><dd>{analysis.format}</dd></div>
+                        <div><dt>尺寸</dt><dd>{analysis.width} × {analysis.height}</dd></div>
+                        <div><dt>文件大小</dt><dd>{analysis.byteLength.toLocaleString()} 字节</dd></div>
+                        <div><dt>SHA-256</dt><dd className="editor-hash">{analysis.sha256}</dd></div>
+                      </dl>
+                    </details>
+                  </>
                 ) : (
-                  <p>{status === "analyzing" ? "Reading authoritative metadata…" : "Analysis unavailable"}</p>
+                  <p>{status === "analyzing" ? STATUS_LABELS.analyzing : "没能读取这张图片"}</p>
                 )}
               </div>
             </div>
           )}
 
           <div className="editor-form-grid">
-            <label>Title<input name="title" value={artworkForm.title} onInput={(event) => updateArtworkField("title", event.currentTarget.value)} /></label>
-            <label>Stable artwork id<input name="artworkId" value={artworkForm.artworkId} onInput={(event) => updateArtworkField("artworkId", event.currentTarget.value)} /></label>
-            <label>True date — year<input name="dateYear" inputMode="numeric" value={artworkForm.dateYear} onInput={(event) => updateArtworkField("dateYear", event.currentTarget.value)} /></label>
-            <label>True date — month<input name="dateMonth" inputMode="numeric" value={artworkForm.dateMonth} onInput={(event) => updateArtworkField("dateMonth", event.currentTarget.value)} /></label>
-            <label>True date — day<input name="dateDay" inputMode="numeric" value={artworkForm.dateDay} onInput={(event) => updateArtworkField("dateDay", event.currentTarget.value)} /></label>
-            <label>Section year<input name="sectionYear" inputMode="numeric" value={artworkForm.sectionYear} onInput={(event) => updateArtworkField("sectionYear", event.currentTarget.value)} /></label>
-            <label className="editor-field-wide">Destination relative path<input name="destinationRelativePath" value={artworkForm.destinationRelativePath} onInput={(event) => updateArtworkField("destinationRelativePath", event.currentTarget.value)} placeholder="2023/example.png" /></label>
-            <label>Layout
+            <label className="editor-field-wide">标题<input name="title" value={artworkForm.title} placeholder="可以不填" onInput={(event) => updateArtworkField("title", event.currentTarget.value)} /></label>
+            <label>创作日期·年<input name="dateYear" inputMode="numeric" value={artworkForm.dateYear} onInput={(event) => updateArtworkField("dateYear", event.currentTarget.value)} /></label>
+            <label>月<input name="dateMonth" inputMode="numeric" value={artworkForm.dateMonth} placeholder="可不填" onInput={(event) => updateArtworkField("dateMonth", event.currentTarget.value)} /></label>
+            <label>日<input name="dateDay" inputMode="numeric" value={artworkForm.dateDay} placeholder="可不填" onInput={(event) => updateArtworkField("dateDay", event.currentTarget.value)} /></label>
+            <label>放进哪一年<input name="sectionYear" inputMode="numeric" value={artworkForm.sectionYear} onInput={(event) => updateArtworkField("sectionYear", event.currentTarget.value)} /></label>
+            <label>版式
               <select name="layout" value={artworkForm.layout} onChange={(event) => {
                 const nextLayout = event.target.value as ArtworkLayout;
                 updateArtworkField("layout", nextLayout);
@@ -777,129 +669,149 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
                   updateArtworkField("insertionKind", "after");
                 }
               }}>
-                <option value="full">full</option>
-                <option value="single">single</option>
-                <option value="spread-full">spread-full</option>
-                <option value="spread-margin">spread-margin</option>
+                <option value="full">{LAYOUT_LABELS.full}</option>
+                <option value="single">{LAYOUT_LABELS.single}</option>
+                <option value="spread-full">{LAYOUT_LABELS["spread-full"]}</option>
+                <option value="spread-margin">{LAYOUT_LABELS["spread-margin"]}</option>
               </select>
             </label>
-            <label>Insertion
+            <label>放在哪里
               <select name="insertionKind" value={artworkForm.insertionKind} onChange={(event) => updateArtworkField("insertionKind", event.target.value)}>
-                <option value="section-end">section-end</option>
-                <option value="before">before</option>
-                <option value="after">after</option>
-                {layoutSupportsPairing(artworkForm.layout) ? <option value="left-of">left-of</option> : null}
-                {layoutSupportsPairing(artworkForm.layout) ? <option value="right-of">right-of</option> : null}
+                <option value="section-end">{INSERTION_LABELS["section-end"]}</option>
+                <option value="before">{INSERTION_LABELS.before}</option>
+                <option value="after">{INSERTION_LABELS.after}</option>
+                {layoutSupportsPairing(artworkForm.layout) ? <option value="left-of">{INSERTION_LABELS["left-of"]}</option> : null}
+                {layoutSupportsPairing(artworkForm.layout) ? <option value="right-of">{INSERTION_LABELS["right-of"]}</option> : null}
               </select>
             </label>
             {artworkForm.insertionKind !== "section-end" && (
-              <label className="editor-field-wide">Target layout
+              <label className="editor-field-wide">哪个版面
                 <select name="insertionTarget" value={artworkForm.insertionTarget} onChange={(event) => updateArtworkField("insertionTarget", event.target.value)}>
-                  {targetOptions.map((layout) => <option key={layout.id} value={layout.id}>{layout.id} · {layoutLabel(layout.layout)}</option>)}
+                  {targetOptions.map((layout) => (
+                    <option key={layout.id} value={layout.id}>
+                      {targetOptionLabel(layout, currentLayouts.indexOf(layout))}
+                    </option>
+                  ))}
                 </select>
+                <span className="editor-field-hint">也可以在右边的作品列表里点「新作品放到这后面」</span>
               </label>
             )}
           </div>
+          <details className="editor-details editor-field-wide">
+            <summary>文件名和 id（会自动生成，一般不用改）</summary>
+            <div className="editor-form-grid">
+              <label>作品 id<input name="artworkId" value={artworkForm.artworkId} onInput={(event) => updateArtworkField("artworkId", event.currentTarget.value)} /></label>
+              <label className="editor-field-wide">保存到<input name="destinationRelativePath" value={artworkForm.destinationRelativePath} onInput={(event) => updateArtworkField("destinationRelativePath", event.currentTarget.value)} placeholder="2023/example.png" /></label>
+            </div>
+          </details>
           <button className="editor-primary-button" data-testid="save-artwork" type="button" disabled={!analysis || busy} onClick={() => void handleSaveArtwork()}>
-            Save artwork
+            保存新作品
           </button>
         </section>
 
-        <section className="editor-panel editor-edit-panel" aria-labelledby="edit-heading">
+        <section className="editor-panel editor-edit-panel" aria-labelledby="edit-heading" ref={editPanelRef}>
           <div className="editor-panel-heading">
             <div>
-              <p className="editor-kicker">Stable artwork ids stay fixed</p>
-              <h2 id="edit-heading">Edit existing artwork</h2>
+              <p className="editor-kicker">也可以在作品列表里点「编辑」</p>
+              <h2 id="edit-heading">修改已有作品</h2>
             </div>
           </div>
           {state?.artworks.length ? (
             <>
               <div className="editor-form-grid">
-                <label>Artwork
+                <label className="editor-field-wide">作品
                   <select name="editArtwork" value={editArtworkForm.artworkId} onChange={(event) => selectEditArtwork(event.target.value)} disabled={busy}>
-                    {state.artworks.map((artwork) => <option key={artwork.id} value={artwork.id}>{artworkTitle(artwork, artwork.id)}</option>)}
+                    {state.artworks.map((artwork) => <option key={artwork.id} value={artwork.id}>{artworkTitle(artwork, artwork.id)} · {displayDate(artwork)}</option>)}
                   </select>
                 </label>
-                <label>Title<input name="editTitle" value={editArtworkForm.title} disabled={busy || editReadOnly} onInput={(event) => updateEditField("title", event.currentTarget.value)} /></label>
-                <label>True date — year<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
-                <label>True date — month<input name="editDateMonth" inputMode="numeric" value={editArtworkForm.dateMonth} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateMonth", event.currentTarget.value)} /></label>
-                <label>True date — day<input name="editDateDay" inputMode="numeric" value={editArtworkForm.dateDay} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateDay", event.currentTarget.value)} /></label>
-                <label>Section year<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy || editReadOnly} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} /></label>
-                <label className="editor-field-wide">Destination relative path<input name="editDestinationRelativePath" value={editArtworkForm.destinationRelativePath} disabled={busy || editReadOnly} onInput={(event) => updateEditField("destinationRelativePath", event.currentTarget.value)} /></label>
-                <label>Layout
+                {selectedEditArtwork?.pageSrc && (
+                  <img className="editor-edit-preview editor-field-wide" src={selectedEditArtwork.pageSrc} alt="" loading="lazy" />
+                )}
+                <label className="editor-field-wide">标题<input name="editTitle" value={editArtworkForm.title} disabled={busy || editReadOnly} onInput={(event) => updateEditField("title", event.currentTarget.value)} /></label>
+                <label>创作日期·年<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
+                <label>月<input name="editDateMonth" inputMode="numeric" value={editArtworkForm.dateMonth} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateMonth", event.currentTarget.value)} /></label>
+                <label>日<input name="editDateDay" inputMode="numeric" value={editArtworkForm.dateDay} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateDay", event.currentTarget.value)} /></label>
+                <label>放进哪一年<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy || editReadOnly} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} /></label>
+                <label>版式
                   <select name="editLayout" value={editArtworkForm.layout} disabled={busy || editReadOnly} onChange={(event) => updateEditField("layout", event.target.value)}>
-                    {editArtworkForm.layout === "" && <option value="" disabled>Read-only</option>}
-                    <option value="full">full</option>
-                    <option value="single">single</option>
-                    <option value="spread-full">spread-full</option>
-                    <option value="spread-margin">spread-margin</option>
+                    {editArtworkForm.layout === "" && <option value="" disabled>只读</option>}
+                    <option value="full">{LAYOUT_LABELS.full}</option>
+                    <option value="single">{LAYOUT_LABELS.single}</option>
+                    <option value="spread-full">{LAYOUT_LABELS["spread-full"]}</option>
+                    <option value="spread-margin">{LAYOUT_LABELS["spread-margin"]}</option>
                   </select>
                 </label>
               </div>
+              <details className="editor-details">
+                <summary>文件位置</summary>
+                <div className="editor-form-grid">
+                  <label className="editor-field-wide">保存到<input name="editDestinationRelativePath" value={editArtworkForm.destinationRelativePath} disabled={busy || editReadOnly} onInput={(event) => updateEditField("destinationRelativePath", event.currentTarget.value)} /></label>
+                </div>
+              </details>
               {selectedEditArtwork && (
                 <p className="editor-edit-proposed-path" data-testid="edit-proposed-path">
-                  Proposed destination: {editArtworkForm.destinationRelativePath}
+                  保存位置：{editArtworkForm.destinationRelativePath}
                 </p>
               )}
               {selectedEditArtwork && editReadOnly && (
                 <p className="editor-readonly" data-testid="edit-readonly">
-                  This artwork belongs to a complex or ambiguous layout and is read-only.
+                  这张作品在「主图配小图」或「拼贴」版式里，这里只能查看，不能修改。
                 </p>
               )}
               <button className="editor-primary-button" data-testid="edit-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={() => void handleSaveEdit()}>
-                Save artwork changes
+                保存修改
               </button>
               <button className="editor-secondary-button" data-testid="delete-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={requestDeleteArtwork}>
-                Delete artwork
+                删除这张作品
               </button>
               {deleteConfirmationOpen && selectedEditArtwork && (
-                <div className="editor-delete-confirmation" data-testid="delete-confirmation" role="alertdialog" aria-label="Confirm artwork deletion">
+                <div className="editor-delete-confirmation" data-testid="delete-confirmation" role="alertdialog" aria-label="确认删除作品">
                   <p>
-                    Delete “{artworkTitle(selectedEditArtwork, selectedEditArtwork.id)}” ({selectedEditArtwork.id}) and asset {relativeArtworkPath(selectedEditArtwork.pageSrc)}?
+                    确定删除「{artworkTitle(selectedEditArtwork, selectedEditArtwork.id)}」吗？图片文件 {relativeArtworkPath(selectedEditArtwork.pageSrc)} 也会一起删掉。
                   </p>
                   <button className="editor-primary-button" data-testid="confirm-delete-artwork" type="button" disabled={busy || editReadOnly} onClick={() => void handleDeleteArtwork()}>
-                    Confirm delete artwork
+                    确定删除
                   </button>
                   <button className="editor-secondary-button" data-testid="cancel-delete-artwork" type="button" disabled={busy} onClick={() => setDeleteConfirmationOpen(false)}>
-                    Cancel
+                    取消
                   </button>
                 </div>
               )}
             </>
           ) : (
-            <p>No existing artworks are available.</p>
+            <p>还没有作品。</p>
           )}
         </section>
 
         <section className="editor-panel editor-blank-panel" aria-labelledby="blank-heading">
-          <div className="editor-panel-heading"><div><p className="editor-kicker">No upload required</p><h2 id="blank-heading">Add blank page</h2></div></div>
+          <div className="editor-panel-heading"><div><p className="editor-kicker">不用上传图片</p><h2 id="blank-heading">加一页空白页</h2></div></div>
           <div className="editor-form-grid">
-            <label>Section year<input name="blankSectionYear" inputMode="numeric" value={blankForm.sectionYear} onInput={(event) => updateBlankField("sectionYear", event.currentTarget.value)} /></label>
-            <label>Layout id<input name="blankLayoutId" value={blankForm.layoutId} onInput={(event) => updateBlankField("layoutId", event.currentTarget.value)} /></label>
-            <label>Insertion
+            <label>放进哪一年<input name="blankSectionYear" inputMode="numeric" value={blankForm.sectionYear} onInput={(event) => updateBlankField("sectionYear", event.currentTarget.value)} /></label>
+            <label>名字（英文，不重复）<input name="blankLayoutId" value={blankForm.layoutId} placeholder="例如 blank-2023-1" onInput={(event) => updateBlankField("layoutId", event.currentTarget.value)} /></label>
+            <label>放在哪里
               <select name="blankInsertionKind" value={blankForm.insertionKind} onChange={(event) => updateBlankField("insertionKind", event.target.value as BlankForm["insertionKind"])}>
-                <option value="section-end">section-end</option>
-                <option value="before">before</option>
-                <option value="after">after</option>
+                <option value="section-end">{INSERTION_LABELS["section-end"]}</option>
+                <option value="before">{INSERTION_LABELS.before}</option>
+                <option value="after">{INSERTION_LABELS.after}</option>
               </select>
             </label>
-            {blankForm.insertionKind !== "section-end" && <label>Target layout
+            {blankForm.insertionKind !== "section-end" && <label className="editor-field-wide">哪个版面
               <select name="blankInsertionTarget" value={blankForm.insertionTarget} onChange={(event) => updateBlankField("insertionTarget", event.target.value)}>
-                {blankLayouts.map((layout) => <option key={layout.id} value={layout.id}>{layout.id}</option>)}
+                {blankLayouts.map((layout, index) => <option key={layout.id} value={layout.id}>{targetOptionLabel(layout, index)}</option>)}
               </select>
             </label>}
           </div>
-          <button className="editor-secondary-button" data-testid="save-blank" type="button" disabled={busy} onClick={() => void handleSaveBlank()}>Add blank page</button>
+          <button className="editor-secondary-button" data-testid="save-blank" type="button" disabled={busy} onClick={() => void handleSaveBlank()}>加空白页</button>
         </section>
 
         <section className="editor-panel editor-sequence-panel" aria-labelledby="sequence-heading">
           <div className="editor-panel-heading">
-            <div><p className="editor-kicker">Drag whole layout cards to reorder within a year</p><h2 id="sequence-heading">Current Book Sequence</h2></div>
+            <div><p className="editor-kicker">拖动卡片可以在同一年里调整顺序</p><h2 id="sequence-heading">作品顺序</h2></div>
           </div>
-          {!state && !error && <p>Loading…</p>}
+          {!state && !error && <p>{STATUS_LABELS.loading}</p>}
           {state?.years.map((section) => (
             <section className="editor-year-section" key={section.year} aria-labelledby={`year-${section.year}`}>
-              <div className="editor-year-heading"><h3 id={`year-${section.year}`}>{section.year}</h3><span>{section.layouts.length} layouts</span></div>
+              <div className="editor-year-heading"><h3 id={`year-${section.year}`}>{section.year}</h3><span>{section.layouts.length} 个版面</span></div>
               <div className="editor-layout-list">
                 {section.layouts.map((layout, index) => renderLayoutCard(section, layout, index))}
               </div>
