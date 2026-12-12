@@ -14,9 +14,11 @@ import {
   materializeArtbookContent,
   type ArtbookContentManifest,
 } from "../../src/content/artbookContent";
+import { toDisplayRelativePath } from "../../src/content/displayArtworkPath";
 import { analyzeImageBytes, type AnalyzedImage } from "./imageMetadata";
 
 const DISPLAY_MAX_DIMENSION = 2400;
+const DISPLAY_JPEG_QUALITY = 90;
 
 export type StagedArtwork = {
   token: string;
@@ -99,8 +101,8 @@ function assertDestinationPath(artworkRoot: string, destinationRelativePath: str
   return assertArtworkPath(artworkRoot, destinationRelativePath, "Destination");
 }
 
-function assertDisplayPath(displayRoot: string, relativePath: string): string {
-  const resolvedPath = resolve(displayRoot, relativePath);
+function assertDisplayPath(displayRoot: string, originalRelativePath: string): string {
+  const resolvedPath = resolve(displayRoot, toDisplayRelativePath(originalRelativePath));
   if (!isWithin(displayRoot, resolvedPath)) {
     throw new Error("Display artwork path escapes public/artworks-display");
   }
@@ -130,13 +132,41 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-async function resizeWithSips(path: string): Promise<void> {
-  await new Promise<void>((resolvePromise, rejectPromise) => {
-    execFile("sips", ["-Z", String(DISPLAY_MAX_DIMENSION), path], (error) => {
+function runSips(args: string[]): Promise<void> {
+  return new Promise<void>((resolvePromise, rejectPromise) => {
+    execFile("sips", args, (error) => {
       if (error) rejectPromise(error);
       else resolvePromise();
     });
   });
+}
+
+export type DisplayJpegEncoder = (
+  sourcePath: string,
+  outputPath: string,
+  resize: boolean,
+) => Promise<void>;
+
+let displayJpegEncoder: DisplayJpegEncoder = (sourcePath, outputPath, resize) =>
+  writeJpegWithSips(sourcePath, outputPath, resize);
+
+/** Replaces the sips-based JPEG encoder (used by tests, which also run on Linux CI). Returns a restore function. */
+export function setDisplayJpegEncoder(encoder: DisplayJpegEncoder): () => void {
+  const previous = displayJpegEncoder;
+  displayJpegEncoder = encoder;
+  return () => {
+    displayJpegEncoder = previous;
+  };
+}
+
+async function writeJpegWithSips(sourcePath: string, outputPath: string, resize: boolean): Promise<void> {
+  await runSips([
+    "-s", "format", "jpeg",
+    "-s", "formatOptions", String(DISPLAY_JPEG_QUALITY),
+    ...(resize ? ["-Z", String(DISPLAY_MAX_DIMENSION)] : []),
+    sourcePath,
+    "--out", outputPath,
+  ]);
 }
 
 async function defaultWriteDisplayDerivative(sourcePath: string, destinationPath: string): Promise<void> {
@@ -146,12 +176,14 @@ async function defaultWriteDisplayDerivative(sourcePath: string, destinationPath
 
   await mkdir(dirname(destinationPath), { recursive: true });
   try {
-    await writeFile(temporaryPath, sourceBytes, { flag: "wx" });
-    if (
+    const needsResize =
       sourceAnalysis.width > DISPLAY_MAX_DIMENSION ||
-      sourceAnalysis.height > DISPLAY_MAX_DIMENSION
-    ) {
-      await resizeWithSips(temporaryPath);
+      sourceAnalysis.height > DISPLAY_MAX_DIMENSION;
+    if (sourceAnalysis.format === "jpg" && !needsResize) {
+      await writeFile(temporaryPath, sourceBytes, { flag: "wx" });
+    } else {
+      // One sips pass converts to JPEG and resizes, so the image is encoded only once.
+      await displayJpegEncoder(sourcePath, temporaryPath, needsResize);
     }
 
     const displayBytes = await readFile(temporaryPath);
@@ -161,6 +193,9 @@ async function defaultWriteDisplayDerivative(sourcePath: string, destinationPath
       displayAnalysis.height > DISPLAY_MAX_DIMENSION
     ) {
       throw new Error(`Display derivative exceeds ${DISPLAY_MAX_DIMENSION}px`);
+    }
+    if (displayAnalysis.format !== "jpg") {
+      throw new Error("Display derivative must be a JPEG");
     }
 
     await rename(temporaryPath, destinationPath);

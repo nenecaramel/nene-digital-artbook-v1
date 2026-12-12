@@ -10,6 +10,9 @@ import { createArtbookServerConfig } from "../../scripts/editor";
 import { createEditorViteConfig } from "../../vite.editor.config";
 import normalViteConfig from "../../vite.config";
 import type { ArtbookContentManifest } from "../../src/content/artbookContent";
+import { useFakeDisplayJpegEncoder } from "./fakeDisplayJpegEncoder";
+
+useFakeDisplayJpegEncoder();
 
 const PNG_1X1 = Uint8Array.from(
   Buffer.from(

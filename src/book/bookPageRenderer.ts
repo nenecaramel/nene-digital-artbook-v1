@@ -7,6 +7,7 @@ import type {
 } from "./bookModel";
 import { resolveLayoutArtworkRects, sliceSpreadRectForPage } from "./layoutRenderer";
 import type { EnginePageDescriptor } from "./types";
+import { displayArtworkSrc } from "../content/displayArtworkPath";
 
 type BookLookup = {
   artworkById: Map<string, Artwork>;
@@ -79,11 +80,6 @@ function cropObjectPosition(artwork: Artwork): string {
   const centerX = artwork.crop.x + artwork.crop.width / 2;
   const centerY = artwork.crop.y + artwork.crop.height / 2;
   return `${centerX * 100}% ${centerY * 100}%`;
-}
-
-function displayArtworkSrc(pageSrc: string): string {
-  if (!pageSrc.startsWith("/artworks/")) return pageSrc;
-  return `/artworks-display/${pageSrc.slice("/artworks/".length)}`;
 }
 
 function renderLayout(
