@@ -138,34 +138,6 @@
       "hidden": false
     },
     {
-      "id": "2023-08-30-img-0236",
-      "title": "GRAFFITI",
-      "pageSrc": "/artworks/2023/2023-08-30-img-0236.jpg",
-      "width": 3850,
-      "height": 5134,
-      "date": {
-        "year": 2023,
-        "month": 8,
-        "day": 30
-      },
-      "sectionYear": 2023,
-      "hidden": false
-    },
-    {
-      "id": "2023-09-27-img-0239",
-      "title": "青",
-      "pageSrc": "/artworks/2023/2023-09-27-img-0239.png",
-      "width": 3793,
-      "height": 5057,
-      "date": {
-        "year": 2023,
-        "month": 9,
-        "day": 27
-      },
-      "sectionYear": 2023,
-      "hidden": false
-    },
-    {
       "id": "2024-01-01-img-0240",
       "title": "心脏",
       "pageSrc": "/artworks/2024/2024-01-01-img-0240.png",
@@ -278,48 +250,6 @@
       "hidden": false
     },
     {
-      "id": "2025-02-11-img-0252",
-      "title": "反手比耶",
-      "pageSrc": "/artworks/2025/2025-02-11-img-0252.jpg",
-      "width": 2631,
-      "height": 3508,
-      "date": {
-        "year": 2025,
-        "month": 2,
-        "day": 11
-      },
-      "sectionYear": 2025,
-      "hidden": false
-    },
-    {
-      "id": "2025-02-10-img-0253",
-      "title": "草稿立绘",
-      "pageSrc": "/artworks/2025/2025-02-10-img-0253.jpg",
-      "width": 2117,
-      "height": 2823,
-      "date": {
-        "year": 2025,
-        "month": 2,
-        "day": 10
-      },
-      "sectionYear": 2025,
-      "hidden": false
-    },
-    {
-      "id": "2025-01-29-img-0255",
-      "title": "朋克女孩",
-      "pageSrc": "/artworks/2025/2025-01-29-img-0255.png",
-      "width": 4010,
-      "height": 5588,
-      "date": {
-        "year": 2025,
-        "month": 1,
-        "day": 29
-      },
-      "sectionYear": 2025,
-      "hidden": false
-    },
-    {
       "id": "2025-02-18-img-0256",
       "title": "Hanni-粉",
       "pageSrc": "/artworks/2025/2025-02-18-img-0256.png",
@@ -329,20 +259,6 @@
         "year": 2025,
         "month": 2,
         "day": 18
-      },
-      "sectionYear": 2025,
-      "hidden": false
-    },
-    {
-      "id": "2025-02-12-img-0269",
-      "title": "小松菜奈-花",
-      "pageSrc": "/artworks/2025/2025-02-12-img-0269.jpg",
-      "width": 3976,
-      "height": 5301,
-      "date": {
-        "year": 2025,
-        "month": 2,
-        "day": 12
       },
       "sectionYear": 2025,
       "hidden": false
@@ -418,20 +334,6 @@
       "hidden": false
     },
     {
-      "id": "2025-05-12-img-0261",
-      "title": "Ella",
-      "pageSrc": "/artworks/2025/2025-05-12-img-0261.jpg",
-      "width": 3427,
-      "height": 4569,
-      "date": {
-        "year": 2025,
-        "month": 5,
-        "day": 12
-      },
-      "sectionYear": 2025,
-      "hidden": false
-    },
-    {
       "id": "2025-03-03-img-0262",
       "title": "Sakuya",
       "pageSrc": "/artworks/2025/2025-03-03-img-0262.jpg",
@@ -441,20 +343,6 @@
         "year": 2025,
         "month": 3,
         "day": 3
-      },
-      "sectionYear": 2025,
-      "hidden": false
-    },
-    {
-      "id": "2025-07-09-img-0273",
-      "title": "Giselle-原",
-      "pageSrc": "/artworks/2025/2025-07-09-img-0273.png",
-      "width": 2631,
-      "height": 3508,
-      "date": {
-        "year": 2025,
-        "month": 7,
-        "day": 9
       },
       "sectionYear": 2025,
       "hidden": false
@@ -539,6 +427,28 @@
         "year": 2026,
         "month": 5,
         "day": 25
+      },
+      "sectionYear": 2026,
+      "hidden": false
+    },
+    {
+      "id": "img-0899",
+      "pageSrc": "/artworks/2026/img-0899.jpg",
+      "width": 4042,
+      "height": 4777,
+      "date": {
+        "year": 2026
+      },
+      "sectionYear": 2026,
+      "hidden": false
+    },
+    {
+      "id": "img-0900",
+      "pageSrc": "/artworks/2026/img-0900.jpg",
+      "width": 3624,
+      "height": 4449,
+      "date": {
+        "year": 2026
       },
       "sectionYear": 2026,
       "hidden": false
@@ -633,24 +543,6 @@
               "artworkId": "2023-06-24-img-0232"
             }
           ]
-        },
-        {
-          "id": "2023-08-30-img-0236-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2023-08-30-img-0236"
-            }
-          ]
-        },
-        {
-          "id": "2023-09-27-img-0239-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2023-09-27-img-0239"
-            }
-          ]
         }
       ]
     },
@@ -735,47 +627,11 @@
           ]
         },
         {
-          "id": "2025-02-10-img-0253-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2025-02-10-img-0253"
-            }
-          ]
-        },
-        {
-          "id": "2025-02-11-img-0252-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2025-02-11-img-0252"
-            }
-          ]
-        },
-        {
           "id": "2025-02-09-img-0270-layout",
           "layout": "full",
           "items": [
             {
               "artworkId": "2025-02-09-img-0270"
-            }
-          ]
-        },
-        {
-          "id": "2025-01-29-img-0255-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2025-01-29-img-0255"
-            }
-          ]
-        },
-        {
-          "id": "2025-02-12-img-0269-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2025-02-12-img-0269"
             }
           ]
         },
@@ -843,29 +699,11 @@
           ]
         },
         {
-          "id": "2025-05-12-img-0261-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2025-05-12-img-0261"
-            }
-          ]
-        },
-        {
           "id": "2025-08-29-img-0272-layout",
           "layout": "full",
           "items": [
             {
               "artworkId": "2025-08-29-img-0272"
-            }
-          ]
-        },
-        {
-          "id": "2025-07-09-img-0273-layout",
-          "layout": "full",
-          "items": [
-            {
-              "artworkId": "2025-07-09-img-0273"
             }
           ]
         },
@@ -916,6 +754,24 @@
           "items": [
             {
               "artworkId": "2026-05-25-img-0267"
+            }
+          ]
+        },
+        {
+          "id": "img-0899-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-0899"
+            }
+          ]
+        },
+        {
+          "id": "img-0900-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-0900"
             }
           ]
         }

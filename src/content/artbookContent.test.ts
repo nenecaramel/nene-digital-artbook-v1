@@ -57,23 +57,23 @@ test("manifest migration preserves the current canonical book semantics", () => 
   const fixtureSnapshot = canonicalSnapshot(BOOK_ASSEMBLY_FIXTURE);
 
   assert.deepEqual(manifestSnapshot, fixtureSnapshot);
-  assert.equal(manifestSnapshot.pages.length, 64);
+  assert.equal(manifestSnapshot.pages.length, 58);
   assert.ok(
     !manifestSnapshot.pages.some((page) => page.id.includes("2023-08-15-img-0232")),
   );
   assert.deepEqual(manifestSnapshot.indexEntries, [
     { year: 2020, canonicalPageNumber: 5, anchorId: "anchor:year:2020" },
     { year: 2023, canonicalPageNumber: 11, anchorId: "anchor:year:2023" },
-    { year: 2024, canonicalPageNumber: 23, anchorId: "anchor:year:2024" },
-    { year: 2025, canonicalPageNumber: 33, anchorId: "anchor:year:2025" },
-    { year: 2026, canonicalPageNumber: 55, anchorId: "anchor:year:2026" },
+    { year: 2024, canonicalPageNumber: 21, anchorId: "anchor:year:2024" },
+    { year: 2025, canonicalPageNumber: 31, anchorId: "anchor:year:2025" },
+    { year: 2026, canonicalPageNumber: 47, anchorId: "anchor:year:2026" },
   ]);
 
   const anchorById = new Map(manifestSnapshot.anchors.map((anchor) => [anchor.id, anchor]));
   assert.equal(anchorById.get("anchor:year:2023")?.enginePageIndex, 11);
-  assert.equal(anchorById.get("anchor:end")?.enginePageIndex, 59);
-  assert.equal(anchorById.get("anchor:end")?.leftPageId, "compiler-blank:tail-align:58");
-  assert.equal(anchorById.get("anchor:tail")?.enginePageIndex, 61);
+  assert.equal(anchorById.get("anchor:end")?.enginePageIndex, 53);
+  assert.equal(anchorById.get("anchor:end")?.leftPageId, "compiler-blank:tail-align:52");
+  assert.equal(anchorById.get("anchor:tail")?.enginePageIndex, 55);
 
   assert.deepEqual(manifestSnapshot.realArtworkPlacements, [
     {
