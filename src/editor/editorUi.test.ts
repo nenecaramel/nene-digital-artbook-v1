@@ -815,3 +815,24 @@ test("layout cards set the insert position and open an artwork for editing", asy
     mounted.cleanup();
   }
 });
+
+test("thumbnails load the display JPEG and fall back to the original if it is missing", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    const card = mounted.container.querySelector<HTMLElement>("[data-layout-id='existing-layout']")!;
+    const thumbnail = card.querySelector<HTMLImageElement>("img.editor-thumbnail")!;
+    assert.equal(thumbnail.getAttribute("src"), "/artworks-display/2023/existing.jpg");
+    await act(async () => {
+      thumbnail.dispatchEvent(new mounted.dom.window.Event("error"));
+    });
+    assert.equal(
+      card.querySelector<HTMLImageElement>("img.editor-thumbnail")!.getAttribute("src"),
+      "/artworks/2023/existing.png",
+    );
+    const preview = mounted.container.querySelector<HTMLImageElement>("img.editor-edit-preview");
+    assert.match(preview?.getAttribute("src") ?? "", /^\/artworks-display\//);
+  } finally {
+    mounted.cleanup();
+  }
+});

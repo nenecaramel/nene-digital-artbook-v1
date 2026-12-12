@@ -50,8 +50,30 @@ import {
   type BlankForm,
 } from "./editorForms";
 import { INSERTION_LABELS, LAYOUT_LABELS, STATUS_LABELS } from "./editorLabels";
+import { displayArtworkSrc } from "../content/displayArtworkPath";
 
 export type { EditorApi } from "./editorApi";
+
+/**
+ * Shows the small display JPEG instead of the full-size original.
+ * Falls back to the original once if the display file is missing (for example before
+ * `npm run artworks:display` has been run).
+ */
+function ArtworkImage({ pageSrc, className }: { pageSrc: string; className: string }) {
+  const displaySrc = displayArtworkSrc(pageSrc);
+  const [src, setSrc] = useState(displaySrc);
+  useEffect(() => { setSrc(displaySrc); }, [displaySrc]);
+  return (
+    <img
+      src={src}
+      alt=""
+      className={className}
+      loading="lazy"
+      decoding="async"
+      onError={() => { if (src !== pageSrc) setSrc(pageSrc); }}
+    />
+  );
+}
 
 export type ObjectUrlApi = {
   createObjectURL: (file: File) => string;
@@ -533,7 +555,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
               return (
                 <div className="editor-layout-item" key={item.artworkId}>
                   {artwork?.pageSrc && (
-                    <img src={artwork.pageSrc} alt="" className="editor-thumbnail" loading="lazy" />
+                    <ArtworkImage pageSrc={artwork.pageSrc} className="editor-thumbnail" />
                   )}
                   <div>
                     <strong>{artworkTitle(artwork, item.artworkId)}</strong>
@@ -725,7 +747,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
                   </select>
                 </label>
                 {selectedEditArtwork?.pageSrc && (
-                  <img className="editor-edit-preview editor-field-wide" src={selectedEditArtwork.pageSrc} alt="" loading="lazy" />
+                  <ArtworkImage pageSrc={selectedEditArtwork.pageSrc} className="editor-edit-preview editor-field-wide" />
                 )}
                 <label className="editor-field-wide">标题<input name="editTitle" value={editArtworkForm.title} disabled={busy || editReadOnly} onInput={(event) => updateEditField("title", event.currentTarget.value)} /></label>
                 <label>创作日期·年<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
