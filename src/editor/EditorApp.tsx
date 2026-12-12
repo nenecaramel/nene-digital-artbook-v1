@@ -9,7 +9,6 @@ import React, {
 import {
   editorApi,
   type AnalyzeResult,
-  type AuthoringIntent,
   type EditorApi,
   type EditorState,
   type EditArtworkInput,
@@ -18,6 +17,38 @@ import {
   type SaveBlankInput,
 } from "./editorApi";
 import type { BookLayoutEntry, YearSection } from "../book/bookModel";
+
+import {
+  emptyArtworkForm,
+  emptyEditArtworkForm,
+  emptyBlankForm,
+  errorMessage,
+  slugify,
+  sourceImageExtension,
+  authoritativeImageExtension,
+  parseOptionalInteger,
+  parseRequiredInteger,
+  layoutSupportsPairing,
+  layoutSupportsSinglePage,
+  makeIntent,
+  makeBlankIntent,
+  displayDate,
+  layoutLabel,
+  artworkTitle,
+  initialYear,
+  relativeArtworkPath,
+  suggestedYearPath,
+  artworkOwners,
+  editableLayoutForArtwork,
+  editFormFromArtwork,
+  isSimpleEditableLayout,
+  isArtworkLayout,
+  type EditorStatus,
+  type ArtworkLayout,
+  type ArtworkForm,
+  type EditArtworkForm,
+  type BlankForm,
+} from "./editorForms";
 
 export type { EditorApi } from "./editorApi";
 
@@ -31,226 +62,10 @@ const browserObjectUrlApi: ObjectUrlApi = {
   revokeObjectURL: (url) => URL.revokeObjectURL(url),
 };
 
-type EditorStatus = "loading" | "ready" | "analyzing" | "saving" | "reordering";
-type ArtworkLayout = SaveArtworkInput["layout"];
-type InsertionKind = "section-end" | "before" | "after" | "left-of" | "right-of";
-
-type ArtworkForm = {
-  title: string;
-  dateYear: string;
-  dateMonth: string;
-  dateDay: string;
-  sectionYear: string;
-  artworkId: string;
-  destinationRelativePath: string;
-  layout: ArtworkLayout;
-  insertionKind: InsertionKind;
-  insertionTarget: string;
-};
-
-type EditArtworkForm = {
-  artworkId: string;
-  title: string;
-  dateYear: string;
-  dateMonth: string;
-  dateDay: string;
-  sectionYear: string;
-  destinationRelativePath: string;
-  layout: ArtworkLayout | "";
-};
-
-type BlankForm = {
-  sectionYear: string;
-  layoutId: string;
-  insertionKind: Exclude<InsertionKind, "left-of" | "right-of">;
-  insertionTarget: string;
-};
-
-const emptyArtworkForm: ArtworkForm = {
-  title: "",
-  dateYear: "",
-  dateMonth: "",
-  dateDay: "",
-  sectionYear: "",
-  artworkId: "",
-  destinationRelativePath: "",
-  layout: "full",
-  insertionKind: "section-end",
-  insertionTarget: "",
-};
-
-const emptyEditArtworkForm: EditArtworkForm = {
-  artworkId: "",
-  title: "",
-  dateYear: "",
-  dateMonth: "",
-  dateDay: "",
-  sectionYear: "",
-  destinationRelativePath: "",
-  layout: "",
-};
-
-const emptyBlankForm: BlankForm = {
-  sectionYear: "",
-  layoutId: "blank-page",
-  insertionKind: "section-end",
-  insertionTarget: "",
-};
-
 export type EditorAppProps = {
   api?: EditorApi;
   objectUrlApi?: ObjectUrlApi;
 };
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function slugify(value: string): string {
-  return value
-    .replace(/\.[^.]+$/, "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "untitled-artwork";
-}
-
-type SourceImageExtension = ".png" | ".jpg" | ".jpeg" | ".webp";
-
-function sourceImageExtension(fileName: string): SourceImageExtension | undefined {
-  const extension = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase();
-  if (extension === "png" || extension === "jpg" || extension === "jpeg" || extension === "webp") {
-    return `.${extension}`;
-  }
-  return undefined;
-}
-
-function authoritativeImageExtension(format: AnalyzeResult["format"]): ".png" | ".jpg" | ".webp" {
-  return format === "jpg" ? ".jpg" : `.${format}`;
-}
-
-function parseOptionalInteger(value: string, label: string): number | undefined {
-  if (value.trim() === "") return undefined;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error(`${label} must be an integer`);
-  return parsed;
-}
-
-function parseRequiredInteger(value: string, label: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed)) throw new Error(`${label} must be an integer`);
-  return parsed;
-}
-
-function layoutSupportsPairing(layout: ArtworkLayout): boolean {
-  return layout === "full" || layout === "single";
-}
-
-function layoutSupportsSinglePage(layout: BookLayoutEntry["layout"]): boolean {
-  return layout === "full" || layout === "single";
-}
-
-function makeIntent(
-  kind: InsertionKind,
-  target: string,
-  sectionYear: number,
-): AuthoringIntent {
-  if (kind === "section-end") return { kind, sectionYear };
-  if (kind === "before" || kind === "after") {
-    if (!target) throw new Error("Choose a layout target");
-    return { kind, layoutId: target, sectionYear };
-  }
-  if (!target) throw new Error("Choose a sibling layout");
-  return { kind, siblingLayoutId: target, sectionYear };
-}
-
-function makeBlankIntent(
-  kind: BlankForm["insertionKind"],
-  target: string,
-  sectionYear: number,
-): SaveBlankInput["intent"] {
-  if (kind === "section-end") return { kind, sectionYear };
-  if (!target) throw new Error("Choose a layout target");
-  return { kind, layoutId: target, sectionYear };
-}
-
-function displayDate(artwork: EditorState["artworks"][number]): string {
-  const { year, month, day } = artwork.date;
-  return [year, month, day].filter((part) => part !== undefined).join("-");
-}
-
-function layoutLabel(layout: BookLayoutEntry["layout"]): string {
-  return layout === "blank" ? "Blank Page" : layout;
-}
-
-function artworkTitle(artwork: EditorState["artworks"][number] | undefined, artworkId: string): string {
-  return artwork?.title || artworkId;
-}
-
-function initialYear(state: EditorState): string {
-  return String(state.years[0]?.year ?? "");
-}
-
-function relativeArtworkPath(pageSrc: string | undefined): string {
-  return pageSrc?.startsWith("/artworks/") ? pageSrc.slice("/artworks/".length) : pageSrc ?? "";
-}
-
-function suggestedYearPath(path: string, sectionYear: string): string {
-  if (!sectionYear.trim()) return path;
-  const segments = path.split("/");
-  if (segments.length >= 2 && segments[0]) {
-    segments[0] = sectionYear;
-    return segments.join("/");
-  }
-  return path ? `${sectionYear}/${path}` : "";
-}
-
-function artworkOwners(
-  state: EditorState | null,
-  artworkId: string,
-): Array<{ sectionYear: number; layout: BookLayoutEntry }> {
-  return state?.years.flatMap((section) =>
-    section.layouts.flatMap((layout) =>
-      layout.items.some((item) => item.artworkId === artworkId)
-        ? [{ sectionYear: section.year, layout }]
-        : [],
-    ),
-  ) ?? [];
-}
-
-function editableLayoutForArtwork(state: EditorState | null, artworkId: string): ArtworkLayout | undefined {
-  const owners = artworkOwners(state, artworkId);
-  if (owners.length !== 1 || !isSimpleEditableLayout(owners[0].layout)) return undefined;
-  return owners[0].layout.layout as ArtworkLayout;
-}
-
-function editFormFromArtwork(
-  artwork: EditorState["artworks"][number],
-  layout: ArtworkLayout | "",
-): EditArtworkForm {
-  return {
-    artworkId: artwork.id,
-    title: artwork.title ?? "",
-    dateYear: String(artwork.date.year),
-    dateMonth: artwork.date.month === undefined ? "" : String(artwork.date.month),
-    dateDay: artwork.date.day === undefined ? "" : String(artwork.date.day),
-    sectionYear: String(artwork.sectionYear ?? artwork.date.year),
-    destinationRelativePath: relativeArtworkPath(artwork.pageSrc),
-    layout,
-  };
-}
-
-function isSimpleEditableLayout(layout: BookLayoutEntry | undefined): boolean {
-  return Boolean(
-    layout &&
-    ["full", "single", "spread-full", "spread-margin"].includes(layout.layout) &&
-    layout.items.length === 1,
-  );
-}
-
-function isArtworkLayout(value: EditArtworkForm["layout"]): value is ArtworkLayout {
-  return value === "full" || value === "single" || value === "spread-full" || value === "spread-margin";
-}
 
 export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi }: EditorAppProps) {
   const [state, setState] = useState<EditorState | null>(null);
