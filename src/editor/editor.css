@@ -472,3 +472,80 @@ button:disabled {
     grid-template-columns: 88px 1fr;
   }
 }
+
+/* Folded technical fields, card shortcuts */
+.editor-details {
+  margin-bottom: 18px;
+  color: #756e65;
+  font-size: 13px;
+}
+
+.editor-details > summary {
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.editor-details[open] > summary {
+  color: #27251f;
+}
+
+.editor-field-hint,
+.editor-upload-size {
+  color: #756e65;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.editor-edit-preview {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  justify-self: start;
+  background: #eee7da;
+}
+
+.editor-layout-item {
+  grid-template-columns: 48px 1fr auto;
+}
+
+.editor-card-button,
+.editor-card-insert {
+  border: 1px solid #d8d1c5;
+  border-radius: 6px;
+  background: #fffdf9;
+  color: #27251f;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.editor-card-button {
+  padding: 4px 10px;
+}
+
+.editor-card-insert {
+  width: 100%;
+  margin-top: 10px;
+  padding: 5px 10px;
+  border-style: dashed;
+  color: #756e65;
+}
+
+.editor-card-button:hover,
+.editor-card-insert:hover {
+  border-color: #756e65;
+  color: #27251f;
+}
+
+.editor-layout-card.is-insert-target {
+  border-color: #27251f;
+  box-shadow: 0 0 0 1px #27251f;
+}
+
+.editor-layout-card.is-insert-target .editor-card-insert {
+  border-style: solid;
+  color: #27251f;
+}
+
+.editor-layout-card.is-editing {
+  background: #f2eee6;
+}
