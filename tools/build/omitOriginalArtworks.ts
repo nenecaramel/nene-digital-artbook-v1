@@ -1,20 +1,20 @@
 import { access, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
+import { displayArtworkSrc } from "../../src/content/displayArtworkPath";
 
 type ManifestLike = {
   artworks: Array<{ id: string; pageSrc?: string; fixturePlaceholder?: boolean }>;
 };
 
 const ORIGINAL_PREFIX = "/artworks/";
-const DISPLAY_PREFIX = "/artworks-display/";
 
 /** Display-derivative paths (relative to the public dir) that the artbook needs at runtime. */
 export function requiredDisplayPaths(manifest: ManifestLike): string[] {
   return manifest.artworks
     .map((artwork) => artwork.pageSrc)
     .filter((pageSrc): pageSrc is string => typeof pageSrc === "string" && pageSrc.startsWith(ORIGINAL_PREFIX))
-    .map((pageSrc) => `${DISPLAY_PREFIX}${pageSrc.slice(ORIGINAL_PREFIX.length)}`.slice(1));
+    .map((pageSrc) => displayArtworkSrc(pageSrc).slice(1));
 }
 
 export async function findMissingDisplayArtworks(publicDir: string, manifest: ManifestLike): Promise<string[]> {

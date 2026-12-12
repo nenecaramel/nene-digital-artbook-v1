@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ArtbookContentManifest } from "../../src/content/artbookContent";
 import { createManifestStore } from "./manifestStore";
+import { FAKE_DISPLAY_JPEG, useFakeDisplayJpegEncoder } from "./fakeDisplayJpegEncoder";
+
+useFakeDisplayJpegEncoder();
 
 const PNG_1X1 = Uint8Array.from(
   Buffer.from(
@@ -98,8 +101,8 @@ test("saveImport creates the matching display derivative", async () => {
     });
 
     assert.deepEqual(
-      await readFile(join(repoRoot, "public/artworks-display/2023/imported.png")),
-      Buffer.from(PNG_1X1),
+      await readFile(join(repoRoot, "public/artworks-display/2023/imported.jpg")),
+      Buffer.from(FAKE_DISPLAY_JPEG),
     );
   });
 });
@@ -124,7 +127,7 @@ test("display generation failure rolls back an import and leaves the manifest un
     );
 
     assert.equal(await missing(join(repoRoot, "public/artworks/2023/imported.png")), true);
-    assert.equal(await missing(join(repoRoot, "public/artworks-display/2023/imported.png")), true);
+    assert.equal(await missing(join(repoRoot, "public/artworks-display/2023/imported.jpg")), true);
     assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
   });
 });
@@ -132,7 +135,7 @@ test("display generation failure rolls back an import and leaves the manifest un
 test("saveEdit moves the display derivative with the original asset", async () => {
   await withTempRepo(async (repoRoot) => {
     const source = join(repoRoot, "public/artworks/2023/existing.png");
-    const sourceDisplay = join(repoRoot, "public/artworks-display/2023/existing.png");
+    const sourceDisplay = join(repoRoot, "public/artworks-display/2023/existing.jpg");
     await mkdir(dirname(source), { recursive: true });
     await mkdir(dirname(sourceDisplay), { recursive: true });
     await writeFile(source, PNG_1X1);
@@ -154,8 +157,8 @@ test("saveEdit moves the display derivative with the original asset", async () =
     assert.equal(await missing(sourceDisplay), true);
     assert.deepEqual(await readFile(join(repoRoot, "public/artworks/2024/renamed.png")), Buffer.from(PNG_1X1));
     assert.deepEqual(
-      await readFile(join(repoRoot, "public/artworks-display/2024/renamed.png")),
-      Buffer.from(PNG_1X1),
+      await readFile(join(repoRoot, "public/artworks-display/2024/renamed.jpg")),
+      Buffer.from(FAKE_DISPLAY_JPEG),
     );
   });
 });
@@ -163,7 +166,7 @@ test("saveEdit moves the display derivative with the original asset", async () =
 test("display generation failure restores an edited source and its previous display derivative", async () => {
   await withTempRepo(async (repoRoot) => {
     const source = join(repoRoot, "public/artworks/2023/existing.png");
-    const sourceDisplay = join(repoRoot, "public/artworks-display/2023/existing.png");
+    const sourceDisplay = join(repoRoot, "public/artworks-display/2023/existing.jpg");
     await mkdir(dirname(source), { recursive: true });
     await mkdir(dirname(sourceDisplay), { recursive: true });
     await writeFile(source, PNG_1X1);
@@ -192,7 +195,7 @@ test("display generation failure restores an edited source and its previous disp
     assert.deepEqual(await readFile(source), Buffer.from(PNG_1X1));
     assert.deepEqual(await readFile(sourceDisplay), Buffer.from(PNG_1X1));
     assert.equal(await missing(join(repoRoot, "public/artworks/2024/renamed.png")), true);
-    assert.equal(await missing(join(repoRoot, "public/artworks-display/2024/renamed.png")), true);
+    assert.equal(await missing(join(repoRoot, "public/artworks-display/2024/renamed.jpg")), true);
     assert.deepEqual(await readFile(join(repoRoot, "src/content/artbookContent.json")), originalManifest);
   });
 });
@@ -200,7 +203,7 @@ test("display generation failure restores an edited source and its previous disp
 test("deleteAsset removes the matching display derivative", async () => {
   await withTempRepo(async (repoRoot) => {
     const source = join(repoRoot, "public/artworks/2023/existing.png");
-    const display = join(repoRoot, "public/artworks-display/2023/existing.png");
+    const display = join(repoRoot, "public/artworks-display/2023/existing.jpg");
     await mkdir(dirname(source), { recursive: true });
     await mkdir(dirname(display), { recursive: true });
     await writeFile(source, PNG_1X1);
@@ -220,7 +223,7 @@ test("deleteAsset removes the matching display derivative", async () => {
 test("delete manifest failure restores both original and display assets", async () => {
   await withTempRepo(async (repoRoot) => {
     const source = join(repoRoot, "public/artworks/2023/existing.png");
-    const display = join(repoRoot, "public/artworks-display/2023/existing.png");
+    const display = join(repoRoot, "public/artworks-display/2023/existing.jpg");
     await mkdir(dirname(source), { recursive: true });
     await mkdir(dirname(display), { recursive: true });
     await writeFile(source, PNG_1X1);

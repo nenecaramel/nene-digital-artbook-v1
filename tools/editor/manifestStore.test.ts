@@ -8,6 +8,9 @@ import { compileCanonicalBook } from "../../src/book/bookCompiler";
 import { materializeArtbookContent } from "../../src/content/artbookContent";
 import type { ArtbookContentManifest } from "../../src/content/artbookContent";
 import { createManifestStore } from "./manifestStore";
+import { useFakeDisplayJpegEncoder } from "./fakeDisplayJpegEncoder";
+
+useFakeDisplayJpegEncoder();
 
 const PNG_1X1 = Uint8Array.from(
   Buffer.from(

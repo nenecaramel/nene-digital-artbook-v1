@@ -14,7 +14,7 @@ test("required display paths mirror original artwork paths", () => {
         { id: "c", pageSrc: "data:image/svg+xml,x" },
       ],
     }),
-    ["artworks-display/2023/a.png"],
+    ["artworks-display/2023/a.jpg"],
   );
 });
 
@@ -22,14 +22,14 @@ test("missing display derivatives are reported", async () => {
   const dir = await mkdtemp(join(tmpdir(), "nene-public-"));
   try {
     await mkdir(join(dir, "artworks-display/2023"), { recursive: true });
-    await writeFile(join(dir, "artworks-display/2023/a.png"), "x");
+    await writeFile(join(dir, "artworks-display/2023/a.jpg"), "x");
     const missing = await findMissingDisplayArtworks(dir, {
       artworks: [
         { id: "a", pageSrc: "/artworks/2023/a.png" },
         { id: "b", pageSrc: "/artworks/2023/b.png" },
       ],
     });
-    assert.deepEqual(missing, ["artworks-display/2023/b.png"]);
+    assert.deepEqual(missing, ["artworks-display/2023/b.jpg"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

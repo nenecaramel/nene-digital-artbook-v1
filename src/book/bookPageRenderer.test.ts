@@ -88,7 +88,7 @@ test("layout artwork prefers a display derivative and falls back to its original
   const rendered = renderDescriptorSurface(descriptor);
   const image = rendered.surface.querySelector<HTMLImageElement>("img.artwork-image");
   assert.ok(image);
-  assert.equal(image.getAttribute("src"), "/artworks-display/2023/2023-08-13-i-am-me.png");
+  assert.equal(image.getAttribute("src"), "/artworks-display/2023/2023-08-13-i-am-me.jpg");
   assert.equal(image.dataset.originalSrc, "/artworks/2023/2023-08-13-i-am-me.png");
 
   image.dispatchEvent(new rendered.dom.window.Event("error"));
