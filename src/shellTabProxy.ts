@@ -75,6 +75,7 @@ function createShellTabLeaf(shell: HTMLElement, tab: PhysicalTab): HTMLElement {
   leaf.className = "closed-shell-tab-leaf";
   leaf.dataset.tabId = tab.id;
   leaf.dataset.tabKind = tab.kind;
+  leaf.dataset.tabTone = tab.tone;
   if (tab.year !== null) leaf.dataset.year = String(tab.year);
   leaf.dataset.rectoCanonicalPageNumber = String(tab.rectoCanonicalPageNumber);
   leaf.dataset.versoCanonicalPageNumber = String(tab.versoCanonicalPageNumber);

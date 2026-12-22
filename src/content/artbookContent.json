@@ -452,9 +452,157 @@
       },
       "sectionYear": 2026,
       "hidden": false
+    },
+    {
+      "id": "img-9889",
+      "pageSrc": "/artworks/2020/img-9889.jpg",
+      "width": 1600,
+      "height": 2133,
+      "date": {
+        "year": 2020
+      },
+      "sectionYear": 2020,
+      "hidden": false
+    },
+    {
+      "id": "img-9903",
+      "pageSrc": "/artworks/2020/img-9903.jpg",
+      "width": 1956,
+      "height": 3288,
+      "date": {
+        "year": 2020
+      },
+      "sectionYear": 2020,
+      "hidden": false
+    },
+    {
+      "id": "img-4821",
+      "pageSrc": "/artworks/2021/img-4821.jpg",
+      "width": 3024,
+      "height": 3024,
+      "date": {
+        "year": 2021
+      },
+      "sectionYear": 2021,
+      "hidden": false
+    },
+    {
+      "id": "img-9906",
+      "pageSrc": "/artworks/2020/img-9906.jpg",
+      "width": 771,
+      "height": 1024,
+      "date": {
+        "year": 2020
+      },
+      "sectionYear": 2020,
+      "hidden": false
+    },
+    {
+      "id": "img-9908",
+      "pageSrc": "/artworks/2020/img-9908.jpg",
+      "width": 2307,
+      "height": 2541,
+      "date": {
+        "year": 2020
+      },
+      "sectionYear": 2020,
+      "hidden": false
+    },
+    {
+      "id": "img-9898-2",
+      "pageSrc": "/artworks/2021/img-9898-2.jpg",
+      "width": 771,
+      "height": 1024,
+      "date": {
+        "year": 2021
+      },
+      "sectionYear": 2021,
+      "hidden": false
+    },
+    {
+      "id": "img-1359",
+      "pageSrc": "/artworks/2025/img-1359.png",
+      "width": 3865,
+      "height": 5524,
+      "date": {
+        "year": 2025
+      },
+      "sectionYear": 2025,
+      "hidden": false
+    },
+    {
+      "id": "img-9915-4",
+      "pageSrc": "/artworks/2023/img-9915-4.jpg",
+      "width": 1179,
+      "height": 1370,
+      "date": {
+        "year": 2023,
+        "month": 9,
+        "day": 15
+      },
+      "sectionYear": 2023,
+      "hidden": false
+    },
+    {
+      "id": "img-9916",
+      "pageSrc": "/artworks/2022/img-9916.jpg",
+      "width": 771,
+      "height": 1024,
+      "date": {
+        "year": 2022
+      },
+      "sectionYear": 2022,
+      "hidden": false
+    },
+    {
+      "id": "img-9928",
+      "pageSrc": "/artworks/2024/img-9928.jpg",
+      "width": 1178,
+      "height": 1557,
+      "date": {
+        "year": 2024
+      },
+      "sectionYear": 2024,
+      "hidden": false
+    },
+    {
+      "id": "img-9926",
+      "pageSrc": "/artworks/2024/img-9926.jpg",
+      "width": 4280,
+      "height": 5672,
+      "date": {
+        "year": 2024
+      },
+      "sectionYear": 2024,
+      "hidden": false
+    },
+    {
+      "id": "img-9878-3",
+      "pageSrc": "/artworks/2018/img-9878-3.jpg",
+      "width": 1598,
+      "height": 1420,
+      "date": {
+        "year": 2018
+      },
+      "sectionYear": 2018,
+      "hidden": false
     }
   ],
   "years": [
+    {
+      "year": 2018,
+      "layouts": [
+        {
+          "id": "img-9878-3-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9878-3"
+            }
+          ]
+        }
+      ]
+    },
     {
       "year": 2020,
       "layouts": [
@@ -482,6 +630,79 @@
           "items": [
             {
               "artworkId": "2020-12-17-img-0228"
+            }
+          ]
+        },
+        {
+          "id": "img-9906-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9906"
+            }
+          ]
+        },
+        {
+          "id": "img-9903-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9903"
+            }
+          ]
+        },
+        {
+          "id": "img-9889-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9889"
+            }
+          ]
+        },
+        {
+          "id": "img-9908-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9908"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2021,
+      "layouts": [
+        {
+          "id": "img-9898-2-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-9898-2"
+            }
+          ]
+        },
+        {
+          "id": "img-4821-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-4821"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "year": 2022,
+      "layouts": [
+        {
+          "id": "img-9916-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9916"
             }
           ]
         }
@@ -543,6 +764,15 @@
               "artworkId": "2023-06-24-img-0232"
             }
           ]
+        },
+        {
+          "id": "img-9915-4-layout",
+          "layout": "single",
+          "items": [
+            {
+              "artworkId": "img-9915-4"
+            }
+          ]
         }
       ]
     },
@@ -600,6 +830,24 @@
           "items": [
             {
               "artworkId": "2024-11-10-img-0250"
+            }
+          ]
+        },
+        {
+          "id": "img-9928-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-9928"
+            }
+          ]
+        },
+        {
+          "id": "img-9926-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-9926"
             }
           ]
         }
@@ -731,6 +979,15 @@
           "items": [
             {
               "artworkId": "2025-08-28-img-0265"
+            }
+          ]
+        },
+        {
+          "id": "img-1359-layout",
+          "layout": "full",
+          "items": [
+            {
+              "artworkId": "img-1359"
             }
           ]
         }

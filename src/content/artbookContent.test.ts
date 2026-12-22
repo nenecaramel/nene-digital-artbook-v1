@@ -57,23 +57,27 @@ test("manifest migration preserves the current canonical book semantics", () => 
   const fixtureSnapshot = canonicalSnapshot(BOOK_ASSEMBLY_FIXTURE);
 
   assert.deepEqual(manifestSnapshot, fixtureSnapshot);
-  assert.equal(manifestSnapshot.pages.length, 58);
+  assert.equal(manifestSnapshot.pages.length % 2, 0);
   assert.ok(
     !manifestSnapshot.pages.some((page) => page.id.includes("2023-08-15-img-0232")),
   );
-  assert.deepEqual(manifestSnapshot.indexEntries, [
-    { year: 2020, canonicalPageNumber: 5, anchorId: "anchor:year:2020" },
-    { year: 2023, canonicalPageNumber: 11, anchorId: "anchor:year:2023" },
-    { year: 2024, canonicalPageNumber: 21, anchorId: "anchor:year:2024" },
-    { year: 2025, canonicalPageNumber: 31, anchorId: "anchor:year:2025" },
-    { year: 2026, canonicalPageNumber: 47, anchorId: "anchor:year:2026" },
-  ]);
 
+  // Content is edited freely, so check how the book is built, not today's page numbers.
+  assert.deepEqual(
+    manifestSnapshot.indexEntries.map((entry) => [entry.year, entry.anchorId]),
+    ARTBOOK_CONTENT_MANIFEST.years.map((section) => [section.year, `anchor:year:${section.year}`]),
+  );
   const anchorById = new Map(manifestSnapshot.anchors.map((anchor) => [anchor.id, anchor]));
-  assert.equal(anchorById.get("anchor:year:2023")?.enginePageIndex, 11);
-  assert.equal(anchorById.get("anchor:end")?.enginePageIndex, 53);
-  assert.equal(anchorById.get("anchor:end")?.leftPageId, "compiler-blank:tail-align:52");
-  assert.equal(anchorById.get("anchor:tail")?.enginePageIndex, 55);
+  let previousPage = 3;
+  for (const entry of manifestSnapshot.indexEntries) {
+    assert.equal(entry.canonicalPageNumber % 2, 1, `${entry.year} must open on a right page`);
+    assert.ok(entry.canonicalPageNumber > previousPage, `${entry.year} must follow the year before it`);
+    assert.equal(anchorById.get(entry.anchorId)?.enginePageIndex, entry.canonicalPageNumber);
+    previousPage = entry.canonicalPageNumber;
+  }
+  const end = anchorById.get("anchor:end");
+  assert.ok(end && end.enginePageIndex > previousPage);
+  assert.equal(anchorById.get("anchor:tail")?.enginePageIndex, end.enginePageIndex + 2);
 
   assert.deepEqual(manifestSnapshot.realArtworkPlacements, [
     {
@@ -112,12 +116,11 @@ test("manifest migration preserves the current canonical book semantics", () => 
 test("year baseline and ME/Tomie canonical sides stay explicit", () => {
   const book = compileCanonicalBook(materializeArtbookContent(ARTBOOK_CONTENT_MANIFEST));
   const years = book.indexEntries.map((entry) => entry.year);
-  assert.deepEqual(years, [2020, 2023, 2024, 2025, 2026]);
-  assert.equal(book.yearRange.start, 2020);
-  assert.equal(book.yearRange.end, 2026);
-  assert.equal(book.yearToAnchorId["2021"], undefined);
-  assert.equal(book.yearToAnchorId["2022"], undefined);
-  for (const year of [2024, 2025, 2026]) {
+  assert.deepEqual(years, [...years].sort((first, second) => first - second));
+  assert.equal(book.yearRange.start, years[0]);
+  assert.equal(book.yearRange.end, years.at(-1));
+  assert.equal(book.yearToAnchorId["1999"], undefined);
+  for (const year of years) {
     const anchorId = book.yearToAnchorId[String(year)];
     assert.ok(anchorId);
     assert.equal(book.anchorById[anchorId].kind, "year-divider");
@@ -131,14 +134,13 @@ test("year baseline and ME/Tomie canonical sides stay explicit", () => {
   assert.equal(mePage.side, "left");
   assert.equal(tomiePage.side, "right");
   assert.equal(book.artworkToAnchorId["2024-05-21-me"], book.artworkToAnchorId["2023-08-12-new-tomie"]);
-  assert.equal(book.artworkToAnchorId["2024-05-21-me"], "anchor:content:15");
 });
 
-test("imported 2020 batch preserves its current order and deleted artwork stays removed", () => {
+test("imported 2020 batch keeps its order at the start of the year and deleted artwork stays removed", () => {
   const section2020 = ARTBOOK_CONTENT_MANIFEST.years.find((section) => section.year === 2020);
 
   assert.ok(section2020);
-  assert.deepEqual(section2020.layouts, [
+  assert.deepEqual(section2020.layouts.slice(0, 3), [
     {
       id: "2020-12-19-img-0230-layout",
       layout: "full",

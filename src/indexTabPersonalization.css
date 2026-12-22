@@ -15,58 +15,23 @@
   font-weight: 400;
 }
 
-.physical-tab[data-tab-kind="index"] .physical-tab__visual {
+/* Which tab gets which tone is decided in bookTabs.ts. */
+.physical-tab[data-tab-tone="purple"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-tone="purple"] .closed-shell-tab-face {
   background: #D8D9F0;
 }
 
-.physical-tab[data-year="2020"] .physical-tab__visual {
+.physical-tab[data-tab-tone="white"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-tone="white"] .closed-shell-tab-face {
   background: #F4F4F2;
 }
 
-.physical-tab[data-year="2023"] .physical-tab__visual {
+.physical-tab[data-tab-tone="blue"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-tone="blue"] .closed-shell-tab-face {
   background: #CFE1F3;
 }
 
-.physical-tab[data-year="2024"] .physical-tab__visual {
+.physical-tab[data-tab-tone="green"] .physical-tab__visual,
+.closed-shell-tab-leaf[data-tab-tone="green"] .closed-shell-tab-face {
   background: #D1E8E3;
-}
-
-.physical-tab[data-year="2025"] .physical-tab__visual {
-  background: #F4F4F2;
-}
-
-.physical-tab[data-year="2026"] .physical-tab__visual {
-  background: #D8D9F0;
-}
-
-.physical-tab[data-tab-kind="final"] .physical-tab__visual {
-  background: #CFE1F3;
-}
-
-.closed-shell-tab-leaf[data-tab-kind="index"] .closed-shell-tab-face {
-  background: #D8D9F0;
-}
-
-.closed-shell-tab-leaf[data-year="2020"] .closed-shell-tab-face {
-  background: #F4F4F2;
-}
-
-.closed-shell-tab-leaf[data-year="2023"] .closed-shell-tab-face {
-  background: #CFE1F3;
-}
-
-.closed-shell-tab-leaf[data-year="2024"] .closed-shell-tab-face {
-  background: #D1E8E3;
-}
-
-.closed-shell-tab-leaf[data-year="2025"] .closed-shell-tab-face {
-  background: #F4F4F2;
-}
-
-.closed-shell-tab-leaf[data-year="2026"] .closed-shell-tab-face {
-  background: #D8D9F0;
-}
-
-.closed-shell-tab-leaf[data-tab-kind="final"] .closed-shell-tab-face {
-  background: #CFE1F3;
 }

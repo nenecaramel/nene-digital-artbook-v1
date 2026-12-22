@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { BOOK_ASSEMBLY_FIXTURE } from "./book/bookAssemblyFixture";
 import { compileCanonicalBook } from "./book/bookCompiler";
-import { derivePhysicalTabs } from "./book/bookTabs";
+import { derivePhysicalTabs, yearTabTones } from "./book/bookTabs";
 
 const mainSource = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
 const shellProxySource = readFileSync(new URL("./shellTabProxy.ts", import.meta.url), "utf8");
@@ -19,14 +19,10 @@ function ruleBody(selector: string): string {
   return match[1];
 }
 
-test("physical tabs remain exactly INDEX, 2020, 2023, 2024, 2025, 2026, END", () => {
+test("physical tabs are INDEX, every year of the book in order, then END", () => {
   assert.deepEqual(tabs.map((tab) => tab.label), [
     "INDEX",
-    "2020",
-    "2023",
-    "2024",
-    "2025",
-    "2026",
+    ...BOOK_ASSEMBLY_FIXTURE.years.map((section) => String(section.year)),
     "END",
   ]);
 });
@@ -44,42 +40,50 @@ test("tab labels use Patrick Hand without synthetic active bolding", () => {
   assert.match(active, /font-weight:\s*400/);
 });
 
-test("seven logical tabs use the approved purple-white-blue-green-white-purple-blue palette", () => {
-  const expected = [
-    ['.physical-tab[data-tab-kind="index"] .physical-tab__visual', "#D8D9F0"],
-    ['.physical-tab[data-year="2020"] .physical-tab__visual', "#F4F4F2"],
-    ['.physical-tab[data-year="2023"] .physical-tab__visual', "#CFE1F3"],
-    ['.physical-tab[data-year="2024"] .physical-tab__visual', "#D1E8E3"],
-    ['.physical-tab[data-year="2025"] .physical-tab__visual', "#F4F4F2"],
-    ['.physical-tab[data-year="2026"] .physical-tab__visual', "#D8D9F0"],
-    ['.physical-tab[data-tab-kind="final"] .physical-tab__visual', "#CFE1F3"],
-  ] as const;
+const PALETTE = { purple: "#D8D9F0", white: "#F4F4F2", blue: "#CFE1F3", green: "#D1E8E3" } as const;
 
-  for (const [selector, color] of expected) {
-    assert.match(ruleBody(selector), new RegExp(`background:\\s*${color}`, "i"));
+test("each tone keeps its approved color on the page tab and on the reset proxy", () => {
+  for (const [tone, color] of Object.entries(PALETTE)) {
+    for (const selector of [
+      `.physical-tab[data-tab-tone="${tone}"] .physical-tab__visual`,
+      `.closed-shell-tab-leaf[data-tab-tone="${tone}"] .closed-shell-tab-face`,
+    ]) {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      assert.match(tabCss, new RegExp(`${escaped}[^{}]*\\{[^}]*background:\\s*${color}`, "i"));
+    }
   }
 });
 
-test("180-degree reset tab proxy carries the same tab identity and palette", () => {
+test("existing years keep the tones that were picked for them", () => {
+  assert.deepEqual(yearTabTones([2020, 2021, 2023, 2024, 2025, 2026]), [
+    "white", "green", "blue", "green", "white", "purple",
+  ]);
+  assert.equal(tabs[0].tone, "purple");
+  assert.equal(tabs.at(-1)!.tone, "blue");
+});
+
+test("a new year picks a tone that differs from both neighbors", () => {
+  for (const years of [
+    [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027],
+    [2026, 2027, 2028, 2029, 2030],
+    [2015],
+  ]) {
+    const tones = ["purple", ...yearTabTones(years), "blue"];
+    years.forEach((year, index) => {
+      if (year >= 2020 && year <= 2026 && year !== 2022) return;
+      assert.notEqual(tones[index + 1], tones[index], `${year} matches the tab above`);
+      assert.notEqual(tones[index + 1], tones[index + 2], `${year} matches the tab below`);
+    });
+  }
+});
+
+test("180-degree reset tab proxy carries the same tab identity and tone", () => {
   assert.match(shellProxySource, /leaf\.dataset\.tabKind\s*=\s*tab\.kind/);
+  assert.match(shellProxySource, /leaf\.dataset\.tabTone\s*=\s*tab\.tone/);
   assert.match(
     shellProxySource,
     /if \(tab\.year !== null\) leaf\.dataset\.year\s*=\s*String\(tab\.year\)/,
   );
-
-  const expected = [
-    ['.closed-shell-tab-leaf[data-tab-kind="index"] .closed-shell-tab-face', "#D8D9F0"],
-    ['.closed-shell-tab-leaf[data-year="2020"] .closed-shell-tab-face', "#F4F4F2"],
-    ['.closed-shell-tab-leaf[data-year="2023"] .closed-shell-tab-face', "#CFE1F3"],
-    ['.closed-shell-tab-leaf[data-year="2024"] .closed-shell-tab-face', "#D1E8E3"],
-    ['.closed-shell-tab-leaf[data-year="2025"] .closed-shell-tab-face', "#F4F4F2"],
-    ['.closed-shell-tab-leaf[data-year="2026"] .closed-shell-tab-face', "#D8D9F0"],
-    ['.closed-shell-tab-leaf[data-tab-kind="final"] .closed-shell-tab-face', "#CFE1F3"],
-  ] as const;
-
-  for (const [selector, color] of expected) {
-    assert.match(ruleBody(selector), new RegExp(`background:\\s*${color}`, "i"));
-  }
 });
 
 test("tab personalization changes no physical geometry, clipping, texture, or shadows", () => {

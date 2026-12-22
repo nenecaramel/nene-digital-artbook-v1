@@ -161,6 +161,12 @@ export function artworkTitle(artwork: EditorState["artworks"][number] | undefine
   return artwork?.title || artworkId;
 }
 
+/** True once a complete year is typed that the book does not have yet. */
+export function isNewYear(state: EditorState | null, value: string): boolean {
+  if (!state || !/^\d{4}$/.test(value.trim())) return false;
+  return !state.years.some((section) => section.year === Number(value));
+}
+
 export function initialYear(state: EditorState): string {
   return String(state.years[0]?.year ?? "");
 }

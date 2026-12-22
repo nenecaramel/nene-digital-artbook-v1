@@ -57,6 +57,7 @@ function createTabFaceNode(
   node.className = "physical-tab";
   node.dataset.tabId = tab.id;
   node.dataset.tabKind = tab.kind;
+  node.dataset.tabTone = tab.tone;
   node.dataset.tabFace = face;
   node.dataset.side = side;
   node.dataset.owner = "leaf-page";

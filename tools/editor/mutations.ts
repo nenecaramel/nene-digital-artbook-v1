@@ -64,6 +64,34 @@ function sectionFor(
   return section;
 }
 
+/** A mistyped year would otherwise become a real divider page and tab. */
+const OLDEST_YEAR = 1900;
+const NEWEST_YEAR = 2100;
+
+/** Returns a manifest that has this year, adding it in order when it is new. */
+function withYearSection(
+  manifest: ArtbookContentManifest,
+  sectionYear: number,
+): ArtbookContentManifest {
+  if (manifest.years.some((section) => section.year === sectionYear)) return manifest;
+  if (!Number.isInteger(sectionYear) || sectionYear < OLDEST_YEAR || sectionYear > NEWEST_YEAR) {
+    throw new Error(`年份 ${sectionYear} 不对，要填 ${OLDEST_YEAR} 到 ${NEWEST_YEAR} 之间的四位数`);
+  }
+  const extended = cloneManifest(manifest);
+  extended.years.push({ year: sectionYear, layouts: [] });
+  extended.years.sort((first, second) => first.year - second.year);
+  return extended;
+}
+
+/** Years appear when artwork needs them, so one that has just been emptied goes
+    away again. The last remaining year stays: a book needs at least one. */
+function dropEmptiedYear(manifest: ArtbookContentManifest, sectionYear: number): void {
+  const index = manifest.years.findIndex((section) => section.year === sectionYear);
+  if (index !== -1 && manifest.years.length > 1 && manifest.years[index].layouts.length === 0) {
+    manifest.years.splice(index, 1);
+  }
+}
+
 function assertIntentSection(
   sectionYear: number,
   intent: { sectionYear: number },
@@ -304,10 +332,11 @@ function applyPairImport(
 }
 
 export function applyArtworkImport(
-  manifest: ArtbookContentManifest,
+  source: ArtbookContentManifest,
   input: ArtworkImportInput,
 ): ArtbookContentManifest {
   assertIntentSection(input.sectionYear, input.intent);
+  const manifest = withYearSection(source, input.sectionYear);
   assertArtworkImportLayout(input.layout);
   assertAvailableArtworkId(manifest, input.artwork.id);
   assertAvailableLayoutId(manifest, input.layoutId);
@@ -393,16 +422,16 @@ export function applyArtworkEdit(
   }
   const owner = owners[0];
   assertEditableArtworkLayout(owner.layout);
-  sectionFor(manifest, input.sectionYear);
+  const ownerYear = manifest.years[owner.sectionIndex].year;
 
-  const proposed = cloneManifest(manifest);
+  const proposed = cloneManifest(withYearSection(manifest, input.sectionYear));
   const proposedArtwork = proposed.artworks[artworkIndex];
   proposedArtwork.title = input.title;
   proposedArtwork.date = structuredClone(input.date);
   proposedArtwork.sectionYear = input.sectionYear;
   proposedArtwork.pageSrc = input.pageSrc;
 
-  const proposedOwnerSection = proposed.years[owner.sectionIndex];
+  const proposedOwnerSection = sectionFor(proposed, ownerYear);
   const proposedOwnerLayout = proposedOwnerSection.layouts[owner.layoutIndex];
   proposedOwnerLayout.layout = input.layout;
 
@@ -410,6 +439,7 @@ export function applyArtworkEdit(
     const destinationSection = sectionFor(proposed, input.sectionYear);
     const [movedLayout] = proposedOwnerSection.layouts.splice(owner.layoutIndex, 1);
     destinationSection.layouts.push(movedLayout);
+    dropEmptiedYear(proposed, ownerYear);
   }
 
   compileManifest(proposed);
@@ -460,7 +490,9 @@ export function deleteExistingArtwork(
 
   const proposed = cloneManifest(manifest);
   proposed.artworks.splice(artworkIndex, 1);
-  proposed.years[owner.sectionIndex].layouts.splice(owner.layoutIndex, 1);
+  const ownerSection = proposed.years[owner.sectionIndex];
+  ownerSection.layouts.splice(owner.layoutIndex, 1);
+  dropEmptiedYear(proposed, ownerSection.year);
   compileManifest(proposed);
   return proposed;
 }

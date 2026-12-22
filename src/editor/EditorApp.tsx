@@ -35,6 +35,7 @@ import {
   layoutLabel,
   artworkTitle,
   initialYear,
+  isNewYear,
   relativeArtworkPath,
   suggestedYearPath,
   artworkOwners,
@@ -126,6 +127,8 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const blankYear = Number(blankForm.sectionYear || state?.years[0]?.year);
   const blankSection = state?.years.find((section) => section.year === blankYear);
   const blankLayouts = blankSection?.layouts ?? [];
+  const importsIntoNewYear = isNewYear(state, artworkForm.sectionYear);
+  const editsIntoNewYear = isNewYear(state, editArtworkForm.sectionYear);
   const selectedEditArtwork = artworksById.get(editArtworkForm.artworkId);
   const editOwners = artworkOwners(state, editArtworkForm.artworkId);
   const editOwner = editOwners.length === 1 ? editOwners[0] : undefined;
@@ -353,7 +356,12 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       const dateYear = parseRequiredInteger(artworkForm.dateYear, "创作日期的年份");
       const month = parseOptionalInteger(artworkForm.dateMonth, "创作日期的月份");
       const day = parseOptionalInteger(artworkForm.dateDay, "创作日期的日");
-      const intent = makeIntent(artworkForm.insertionKind, artworkForm.insertionTarget, sectionYear);
+      // A new year has nothing to be placed next to.
+      const intent = makeIntent(
+        importsIntoNewYear ? "section-end" : artworkForm.insertionKind,
+        artworkForm.insertionTarget,
+        sectionYear,
+      );
       const input: SaveArtworkInput = {
         token: analysis.token,
         id: artworkForm.artworkId,
@@ -682,7 +690,9 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
             <label>创作日期·年<input name="dateYear" inputMode="numeric" value={artworkForm.dateYear} onInput={(event) => updateArtworkField("dateYear", event.currentTarget.value)} /></label>
             <label>月<input name="dateMonth" inputMode="numeric" value={artworkForm.dateMonth} placeholder="可不填" onInput={(event) => updateArtworkField("dateMonth", event.currentTarget.value)} /></label>
             <label>日<input name="dateDay" inputMode="numeric" value={artworkForm.dateDay} placeholder="可不填" onInput={(event) => updateArtworkField("dateDay", event.currentTarget.value)} /></label>
-            <label>放进哪一年<input name="sectionYear" inputMode="numeric" value={artworkForm.sectionYear} onInput={(event) => updateArtworkField("sectionYear", event.currentTarget.value)} /></label>
+            <label>放进哪一年<input name="sectionYear" inputMode="numeric" value={artworkForm.sectionYear} onInput={(event) => updateArtworkField("sectionYear", event.currentTarget.value)} />
+              {importsIntoNewYear && <span className="editor-field-hint" data-testid="new-year-hint">还没有 {artworkForm.sectionYear} 年，保存时会自动加上</span>}
+            </label>
             <label>版式
               <select name="layout" value={artworkForm.layout} onChange={(event) => {
                 const nextLayout = event.target.value as ArtworkLayout;
@@ -753,7 +763,9 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
                 <label>创作日期·年<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
                 <label>月<input name="editDateMonth" inputMode="numeric" value={editArtworkForm.dateMonth} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateMonth", event.currentTarget.value)} /></label>
                 <label>日<input name="editDateDay" inputMode="numeric" value={editArtworkForm.dateDay} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateDay", event.currentTarget.value)} /></label>
-                <label>放进哪一年<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy || editReadOnly} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} /></label>
+                <label>放进哪一年<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy || editReadOnly} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} />
+                  {editsIntoNewYear && <span className="editor-field-hint" data-testid="edit-new-year-hint">还没有 {editArtworkForm.sectionYear} 年，保存时会自动加上</span>}
+                </label>
                 <label>版式
                   <select name="editLayout" value={editArtworkForm.layout} disabled={busy || editReadOnly} onChange={(event) => updateEditField("layout", event.target.value)}>
                     {editArtworkForm.layout === "" && <option value="" disabled>只读</option>}

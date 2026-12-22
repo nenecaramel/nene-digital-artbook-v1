@@ -247,7 +247,7 @@ export function compileCanonicalBook(input: CompileCanonicalBookInput): Compiled
   const layoutLookup: LayoutLookup = new Map();
   const yearPageNumberByYear = new Map<number, number>();
 
-  const pushCompilerBlank = (reason: "spread-align" | "year-align" | "tail-align") => {
+  const pushCompilerBlank = (reason: "spread-align" | "tail-align") => {
     const number = nextCanonicalPageNumber;
     return pushCanonicalPage(
       `compiler-blank:${reason}:${number}`,
@@ -259,15 +259,18 @@ export function compileCanonicalBook(input: CompileCanonicalBookInput): Compiled
   };
 
   for (const section of input.years) {
-    if (nextCanonicalPageNumber % 2 === 1) pushCompilerBlank("year-align");
-
-    pushCanonicalPage(
-      `year:${section.year}:blank`,
-      "year-divider-blank",
-      "soft",
-      "paper",
-      { type: "year-divider", year: section.year, role: "blank" },
-    );
+    // A year always opens on a right page. When the year before it ends on the
+    // left, they face each other; only otherwise does the divider need its own
+    // blank left page.
+    if (nextCanonicalPageNumber % 2 === 0) {
+      pushCanonicalPage(
+        `year:${section.year}:blank`,
+        "year-divider-blank",
+        "soft",
+        "paper",
+        { type: "year-divider", year: section.year, role: "blank" },
+      );
+    }
     const yearPage = pushCanonicalPage(
       `year:${section.year}`,
       "year-divider",
@@ -384,11 +387,10 @@ export function compileCanonicalBook(input: CompileCanonicalBookInput): Compiled
       continue;
     }
 
-    if (
-      left.kind === "year-divider-blank" &&
-      right.kind === "year-divider" &&
-      right.ref.type === "year-divider"
-    ) {
+    if (right.kind === "year-divider" && right.ref.type === "year-divider") {
+      const facing = left.ref.type === "layout"
+        ? layoutLookup.get(`${left.ref.year}:${left.ref.layoutId}`)
+        : undefined;
       rawAnchors.push({
         id: `anchor:year:${right.ref.year}`,
         kind: "year-divider",
@@ -396,8 +398,8 @@ export function compileCanonicalBook(input: CompileCanonicalBookInput): Compiled
         rightPageId: right.id,
         enginePageIndex,
         year: right.ref.year,
-        layoutIds: [],
-        artworkIds: [],
+        layoutIds: facing ? [facing.id] : [],
+        artworkIds: [...new Set(facing?.items.map((item) => item.artworkId) ?? [])],
       });
       continue;
     }

@@ -75,7 +75,7 @@ export type BookPageKind =
 
 export type BookPageRef =
   | { type: "structural" }
-  | { type: "compiler-blank"; reason: "spread-align" | "year-align" | "tail-align" }
+  | { type: "compiler-blank"; reason: "spread-align" | "tail-align" }
   | { type: "year-divider"; year: number; role: "blank" | "year" }
   | {
       type: "layout";

@@ -303,6 +303,57 @@ test("editing rejects missing or multiply-owned artworks immutably", () => {
   assert.deepEqual(duplicateSource, duplicateSnapshot);
 });
 
+test("importing into a year the book lacks adds that year in order", () => {
+  const source = manifestWithLayouts([{ id: "present-layout", layout: "full", artworkId: "present" }]);
+  source.years.unshift({ year: 2020, layouts: [] });
+  const snapshot = structuredClone(source);
+
+  const result = applyArtworkImport(source, {
+    artwork: artwork("first", 2021),
+    sectionYear: 2021,
+    layoutId: "first-layout",
+    layout: "single",
+    intent: { kind: "section-end", sectionYear: 2021 },
+  });
+
+  assert.deepEqual(source, snapshot);
+  assert.deepEqual(result.years.map((section) => section.year), [2020, 2021, 2023]);
+  assert.deepEqual(result.years[1].layouts.map((layout) => layout.id), ["first-layout"]);
+});
+
+test("moving artwork creates its new year and removes a year it leaves empty", () => {
+  const source = manifestWithLayouts([
+    { id: "a-layout", layout: "full", artworkId: "a" },
+    { id: "b-layout", layout: "single", artworkId: "b" },
+  ]);
+  const move = (manifest: ArtbookContentManifest, id: string, sectionYear: number) =>
+    applyArtworkEdit(manifest, {
+      artworkId: id,
+      date: { year: sectionYear },
+      sectionYear,
+      pageSrc: `/artworks/${sectionYear}/${id}.png`,
+      layout: "full",
+    });
+
+  const first = move(source, "a", 2021);
+  assert.deepEqual(first.years.map((section) => section.year), [2021, 2023]);
+  const second = move(first, "b", 2021);
+  assert.deepEqual(second.years.map((section) => section.year), [2021]);
+  assert.deepEqual(second.years[0].layouts.map((layout) => layout.id), ["a-layout", "b-layout"]);
+});
+
+test("a mistyped year is refused instead of becoming a new section", () => {
+  const source = manifestWithLayouts([{ id: "a-layout", layout: "full", artworkId: "a" }]);
+  for (const sectionYear of [202, 20211, 0]) {
+    assert.throws(
+      () => applyArtworkEdit(source, {
+        artworkId: "a", date: { year: 2023 }, sectionYear, pageSrc: "/artworks/2023/a.png", layout: "full",
+      }),
+      /四位数/,
+    );
+  }
+});
+
 test("deletes a simple artwork and only its owning layout while preserving neighboring blanks", () => {
   const source = manifestWithLayouts([
     { id: "delete-layout", layout: "spread-full", artworkId: "delete-me" },

@@ -94,8 +94,6 @@ test("Task 2 compiler produces the hand-calculated canonical book with a dedicat
       "layout",
       "layout",
       "layout",
-      "compiler-blank",
-      "year-divider-blank",
       "year-divider",
       "layout",
       "final-soft-recto",
@@ -127,35 +125,30 @@ test("Task 2 compiler produces the hand-calculated canonical book with a dedicat
       { number: 8, side: "left", kind: "layout" },
       { number: 9, side: "right", kind: "layout" },
       { number: 10, side: "left", kind: "layout" },
-      { number: 11, side: "right", kind: "compiler-blank" },
-      { number: 12, side: "left", kind: "year-divider-blank" },
-      { number: 13, side: "right", kind: "year-divider" },
-      { number: 14, side: "left", kind: "layout" },
-      { number: 15, side: "right", kind: "final-soft-recto" },
-      { number: 16, side: "left", kind: "final-soft-blank" },
+      { number: 11, side: "right", kind: "year-divider" },
+      { number: 12, side: "left", kind: "layout" },
+      { number: 13, side: "right", kind: "final-soft-recto" },
+      { number: 14, side: "left", kind: "final-soft-blank" },
     ],
   );
 
   const compilerBlanks = canonical.filter((page) => page.kind === "compiler-blank");
   assert.deepEqual(
     compilerBlanks.map((page) => page.ref),
-    [
-      { type: "compiler-blank", reason: "spread-align" },
-      { type: "compiler-blank", reason: "year-align" },
-    ],
+    [{ type: "compiler-blank", reason: "spread-align" }],
   );
 
   assert.deepEqual(book.indexEntries, [
     { year: 2020, canonicalPageNumber: 5, anchorId: book.yearToAnchorId["2020"] },
-    { year: 2021, canonicalPageNumber: 13, anchorId: book.yearToAnchorId["2021"] },
+    { year: 2021, canonicalPageNumber: 11, anchorId: book.yearToAnchorId["2021"] },
   ]);
   assert.deepEqual(book.yearRange, { start: 2020, end: 2021 });
 
   assert.equal(book.pageIndexById["front-cover-outer"], 0);
   assert.equal(book.pageIndexById["front-cover-inner"], 1);
   assert.equal(book.pageIndexById["title-recto"], 2);
-  assert.equal(book.pageIndexById["back-cover-inner"], 18);
-  assert.equal(book.pageIndexById["back-cover-outer"], 19);
+  assert.equal(book.pageIndexById["back-cover-inner"], 16);
+  assert.equal(book.pageIndexById["back-cover-outer"], 17);
 
   assert.deepEqual(
     book.anchors.map((anchor) => ({
@@ -166,15 +159,14 @@ test("Task 2 compiler produces the hand-calculated canonical book with a dedicat
       bookProgress: anchor.bookProgress,
     })),
     [
-      { kind: "title", enginePageIndex: 1, year: null, artworkIds: [], bookProgress: 0 },
-      { kind: "index", enginePageIndex: 3, year: null, artworkIds: [], bookProgress: 0.125 },
-      { kind: "year-divider", enginePageIndex: 5, year: 2020, artworkIds: [], bookProgress: 0.25 },
-      { kind: "content", enginePageIndex: 7, year: 2020, artworkIds: ["a"], bookProgress: 0.375 },
-      { kind: "content", enginePageIndex: 9, year: 2020, artworkIds: ["b"], bookProgress: 0.5 },
-      { kind: "content", enginePageIndex: 11, year: 2020, artworkIds: ["c"], bookProgress: 0.625 },
-      { kind: "year-divider", enginePageIndex: 13, year: 2021, artworkIds: [], bookProgress: 0.75 },
-      { kind: "content", enginePageIndex: 15, year: 2021, artworkIds: ["d", "e"], bookProgress: 0.875 },
-      { kind: "tail", enginePageIndex: 17, year: null, artworkIds: [], bookProgress: 1 },
+      { kind: "title", enginePageIndex: 1, year: null, artworkIds: [], bookProgress: 0 / 7 },
+      { kind: "index", enginePageIndex: 3, year: null, artworkIds: [], bookProgress: 1 / 7 },
+      { kind: "year-divider", enginePageIndex: 5, year: 2020, artworkIds: [], bookProgress: 2 / 7 },
+      { kind: "content", enginePageIndex: 7, year: 2020, artworkIds: ["a"], bookProgress: 3 / 7 },
+      { kind: "content", enginePageIndex: 9, year: 2020, artworkIds: ["b"], bookProgress: 4 / 7 },
+      { kind: "year-divider", enginePageIndex: 11, year: 2021, artworkIds: ["c"], bookProgress: 5 / 7 },
+      { kind: "content", enginePageIndex: 13, year: 2021, artworkIds: ["d", "e"], bookProgress: 6 / 7 },
+      { kind: "tail", enginePageIndex: 15, year: null, artworkIds: [], bookProgress: 7 / 7 },
     ],
   );
 
@@ -189,6 +181,26 @@ test("Task 2 compiler produces the hand-calculated canonical book with a dedicat
     assert.ok(anchorId);
     assert.equal(book.anchorById[anchorId].kind, "year-divider");
     assert.equal(book.anchorById[anchorId].year, year);
+  }
+});
+
+test("a year faces the last artwork when it ends on the left, and brings its own blank otherwise", () => {
+  const bookWith = (count: number) => {
+    const ids = Array.from({ length: count }, (_, index) => `p${index}`);
+    return compileCanonicalBook({
+      artworks: [...ids.map((id) => artwork(id, 2020)), artwork("next", 2021)],
+      years: [
+        { year: 2020, layouts: ids.map((id) => ({ id: `${id}-layout`, layout: "full", items: [{ artworkId: id }] })) },
+        { year: 2021, layouts: [{ id: "next-layout", layout: "full", items: [{ artworkId: "next" }] }] },
+      ],
+    });
+  };
+  for (const [count, facing] of [[3, "layout"], [4, "year-divider-blank"]] as const) {
+    const book = bookWith(count);
+    const spread = book.anchorById[book.yearToAnchorId["2021"]];
+    const left = book.pages[book.pageIndexById[spread.leftPageId!]];
+    assert.equal(left.kind, facing);
+    assert.equal(book.artworkToAnchorId[`p${count - 1}`] === spread.id, count === 3);
   }
 });
 
