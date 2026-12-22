@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BookAssembly } from "./BookAssembly";
+import { BOOK_SOUND_SET, BookAssembly } from "./BookAssembly";
 import { SpeakerControl } from "./ui/SpeakerControl";
 import { installClosedShellTabProxy } from "./shellTabProxy";
+import { bookSounds, installBookSoundUnlock, prepareBookSounds } from "./sound/bookSoundPlayer";
 import "./styles.css";
 import "./assembly.css";
 import "./assemblyCorrections.css";
@@ -18,8 +19,10 @@ const rootElement = document.getElementById("root")!;
 createRoot(rootElement).render(
   <StrictMode>
     <BookAssembly />
-    <SpeakerControl src={null} />
+    <SpeakerControl src={null} onEnabledChange={bookSounds.setEnabled} />
   </StrictMode>,
 );
 
 installClosedShellTabProxy(rootElement);
+installBookSoundUnlock(window);
+prepareBookSounds(BOOK_SOUND_SET);

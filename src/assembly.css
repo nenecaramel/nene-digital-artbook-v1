@@ -294,6 +294,7 @@
   bottom: max(16px, calc(env(safe-area-inset-bottom) + 16px));
   left: 0;
   margin: 0;
+  padding: 0 16px;
   color: rgba(40, 36, 31, .48);
   font-size: 13px;
   font-weight: 400;
@@ -302,7 +303,13 @@
   text-align: center;
   pointer-events: none;
   user-select: none;
-  transition: opacity 160ms ease;
+  /* The delay keeps the hint from flashing while a tab jump passes through the
+     first spread. */
+  animation: book-hint-in 320ms ease 300ms both;
+}
+
+@keyframes book-hint-in {
+  from { opacity: 0; }
 }
 
 .closed-shell__face--front {

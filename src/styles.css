@@ -4,6 +4,8 @@
   background: #ece9e3;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  /* Touch browsers otherwise flash the whole cover dark on every tap. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 * {
@@ -43,6 +45,10 @@ button {
   display: grid;
   place-items: center;
   perspective: 1800px;
+  /* iOS Safari drops this perspective while painting unless the stage has its
+     own compositing layer, which flattens the 180° return to the front cover
+     into a horizontal squash. */
+  transform: translateZ(0);
 }
 
 .book-frame {

@@ -5,6 +5,7 @@ import {
   terminalParkedFinalTabBand,
   type PhysicalTabFramePoint,
 } from "./physicalTabFrameSync";
+import { createSteadyClock } from "./steadyClock";
 import {
   buildTerminalBackCoverBottomClip,
   type TerminalTabBand,
@@ -35,6 +36,8 @@ export type PageFlipAdapter = {
   setFlippingTime(ms: number): void;
   getFlippingTime(): number;
   getCurrentPageIndex(): number;
+  /** The leaf in motion, or null while the book rests. */
+  getTurningLeaf(): { isCover: boolean; direction: "next" | "previous" } | null;
   on(event: PageFlipEventName, handler: PageFlipHandler): void;
   destroy(): void;
 };
@@ -64,13 +67,16 @@ type PhysicalLeafPage = {
 
 type PhysicalLeafCalculation = {
   getBottomClipArea: () => Array<PhysicalTabFramePoint | null>;
+  getDirection: () => number;
 };
 
 type PhysicalLeafFlipController = {
+  flippingPage: PhysicalLeafPage | null;
   getCalculation: () => PhysicalLeafCalculation | null;
 };
 
 type PhysicalLeafRender = {
+  render: (timer: number) => void;
   drawFrame: () => void;
   flippingPage: PhysicalLeafPage | null;
   bottomPage: PhysicalLeafPage | null;
@@ -189,6 +195,15 @@ function installPhysicalTabFrameSync(instance: PageFlipInstance, host: HTMLEleme
       terminalParkedFinalTabBand(host, flippingElement, TAB_VISUAL_HEIGHT),
     );
   };
+}
+
+/** PageFlip derives a turn's progress from raw frame timestamps. Feeding it steady
+    time keeps a phone that is still loading artwork from jumping mid-turn. */
+function installSteadyClock(instance: PageFlipInstance): void {
+  const render = (instance as PageFlipInternals).getRender();
+  const originalRender = render.render.bind(render);
+  const clock = createSteadyClock();
+  render.render = (timer) => originalRender(clock(timer));
 }
 
 function legacyPageMarkup(page: EnginePageDescriptor): string {
@@ -312,7 +327,10 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
       withScopedRaf(() => {
         instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
       });
-      if (instance) installPhysicalTabFrameSync(instance, engineRoot);
+      if (instance) {
+        installSteadyClock(instance);
+        installPhysicalTabFrameSync(instance, engineRoot);
+      }
       destroyed = false;
     },
     next(corner = "top") {
@@ -364,6 +382,17 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
     },
     getCurrentPageIndex() {
       return instance?.getCurrentPageIndex() ?? 0;
+    },
+    getTurningLeaf() {
+      if (destroyed || !instance) return null;
+      const controller = (instance as PageFlipInternals).getFlipController();
+      const calculation = controller.getCalculation();
+      if (!calculation || !controller.flippingPage) return null;
+      return {
+        isCover: controller.flippingPage.getElement().dataset.surface === "kraft",
+        // PageFlip: FlipDirection.FORWARD is 0, BACK is 1.
+        direction: calculation.getDirection() === 0 ? "next" : "previous",
+      };
     },
     on(event, handler) {
       const handlers = listeners.get(event) ?? new Set<PageFlipHandler>();

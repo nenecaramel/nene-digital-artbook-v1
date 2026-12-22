@@ -7,6 +7,7 @@ import {
 
 type SpeakerControlProps = {
   src?: string | null;
+  onEnabledChange?: (enabled: boolean) => void;
 };
 
 function SpeakerGlyph({ enabled }: { enabled: boolean }) {
@@ -33,7 +34,7 @@ function SpeakerGlyph({ enabled }: { enabled: boolean }) {
   );
 }
 
-export function SpeakerControl({ src = null }: SpeakerControlProps) {
+export function SpeakerControl({ src = null, onEnabledChange }: SpeakerControlProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const stateRef = useRef<AudioState>(createAudioState(Boolean(src)));
   const [state, setState] = useState<AudioState>(stateRef.current);
@@ -92,6 +93,10 @@ export function SpeakerControl({ src = null }: SpeakerControlProps) {
     };
   }, [registerUserGesture]);
 
+  useEffect(() => {
+    onEnabledChange?.(state.enabled);
+  }, [onEnabledChange, state.enabled]);
+
   const toggle = useCallback(() => {
     let next = reduceAudioState(stateRef.current, { type: "USER_GESTURE" });
     next = reduceAudioState(next, { type: "TOGGLE" });
@@ -106,7 +111,7 @@ export function SpeakerControl({ src = null }: SpeakerControlProps) {
         type="button"
         data-speaker-control="true"
         data-enabled={state.enabled ? "true" : "false"}
-        aria-label={state.enabled ? "Mute ambient audio" : "Enable ambient audio"}
+        aria-label={state.enabled ? "Mute sound" : "Turn on sound"}
         aria-pressed={state.enabled}
         onClick={toggle}
       >

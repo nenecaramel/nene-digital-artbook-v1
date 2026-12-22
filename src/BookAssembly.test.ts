@@ -6,6 +6,9 @@ import {
   ASSEMBLY_PAGE_DESCRIPTORS,
   ASSEMBLY_TABS,
   currentAnchorForEnginePageIndex,
+  hintForBook,
+  RETURN_HINT,
+  TURN_HINT,
 } from "./BookAssembly";
 import { paperStackThickness } from "./book/paperStack";
 
@@ -43,4 +46,13 @@ test("Task 12 uses canonical real-turn navigation and removes the fake far-jump 
   assert.match(assemblySource, /setFlippingTime\(plan\.turnMs\)/);
   assert.doesNotMatch(assemblySource, /FAR_HINT_MS|JumpHint|setJumpHint|year-jump-hint/);
   assert.doesNotMatch(assemblySource, /turnToPage\(plan\.targetEnginePageIndex\)/);
+});
+
+test("hints appear only on the first spread and the closed back cover", () => {
+  assert.equal(hintForBook("closed-front-centered", 0), null);
+  assert.equal(hintForBook("opening-front", 1), null);
+  assert.equal(hintForBook("open-spread", 1), TURN_HINT);
+  assert.equal(hintForBook("open-spread", 3), null);
+  assert.equal(hintForBook("closed-back-left", ASSEMBLY_PAGE_DESCRIPTORS.length - 1), RETURN_HINT);
+  assert.equal(hintForBook("rotating-to-right", ASSEMBLY_PAGE_DESCRIPTORS.length - 1), null);
 });

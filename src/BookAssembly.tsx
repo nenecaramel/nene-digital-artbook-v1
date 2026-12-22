@@ -33,6 +33,7 @@ import {
 import { paperStackThickness } from "./book/paperStack";
 import { createPageFlipAdapter, type FlipCorner, type PageFlipAdapter } from "./book/pageFlipAdapter";
 import type { BookState } from "./book/types";
+import { bookSounds } from "./sound/bookSoundPlayer";
 
 const FRONT_MOVE_MS = 420;
 const FRONT_PAUSE_MS = 80;
@@ -40,6 +41,15 @@ const ROTATE_MS = 900;
 const RECENTER_MS = 420;
 const POINTER_DRAG_THRESHOLD = 5;
 const DEFAULT_TURN_MS = 800;
+// A released drag only has part of the turn left to travel.
+const RELEASED_TURN_MS = 420;
+const LIFT_MS = 180;
+const PLACE_MS = 420;
+// The book stays lifted through the rotation and the move back to center. It
+// only settles when the flat live book replaces the raised shell, one frame
+// after recentering. The sound opens with 35ms of air before its knock.
+const SHELL_SETTLE_MS = 16;
+const PLACE_LEAD_MS = 35;
 
 type PointerSide = "previous" | "next";
 type PointerGesture = {
@@ -81,6 +91,41 @@ export function currentAnchorForEnginePageIndex(
   return book.anchors.find((anchor) => anchor.enginePageIndex === enginePageIndex) ?? null;
 }
 
+export const TURN_HINT = "Click or drag a page edge to turn · Click a tab to jump";
+export const RETURN_HINT = "Click to return to the cover";
+
+/** Only the first stable spread and the closed back cover explain themselves. */
+export function hintForBook(state: BookState, currentPageIndex: number): string | null {
+  if (state === "open-spread" && currentPageIndex === 1) return TURN_HINT;
+  if (state === "closed-back-left") return RETURN_HINT;
+  return null;
+}
+
+const JUMP_TURN_MS = 280;
+
+/** Everything the book can play, in the order a reader first meets it. */
+export const BOOK_SOUND_SET = [
+  ["slide", FRONT_MOVE_MS],
+  ["cover", DEFAULT_TURN_MS],
+  ["page", DEFAULT_TURN_MS],
+  ["page", JUMP_TURN_MS],
+  ["lift", LIFT_MS],
+  ["page", RELEASED_TURN_MS],
+  ["rotate", ROTATE_MS],
+  ["place", PLACE_MS],
+] as const;
+
+function playTurn(adapter: PageFlipAdapter, durationMs: number) {
+  const leaf = adapter.getTurningLeaf();
+  if (!leaf) return;
+  bookSounds.play(leaf.isCover ? "cover" : "page", {
+    durationMs,
+    pan: leaf.direction === "next" ? [1, -1] : [-1, 1],
+    // A tab jump riffles through many leaves; each one steps back a little.
+    gain: durationMs < RELEASED_TURN_MS ? 0.7 : 1,
+  });
+}
+
 export function BookAssembly() {
   const stageRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -102,7 +147,6 @@ export function BookAssembly() {
   const [shellVisible, setShellVisible] = useState(false);
   const [shellRotation, setShellRotation] = useState(0);
   const [shellRecentering, setShellRecentering] = useState(false);
-  const [hintVisible, setHintVisible] = useState(true);
 
   const clearTimers = useCallback(() => {
     for (const timer of timersRef.current) window.clearTimeout(timer);
@@ -201,12 +245,12 @@ export function BookAssembly() {
     if (targetAnchorId !== null) {
       navigationSequenceRef.current = true;
       pendingTargetAnchorIdRef.current = targetAnchorId;
-      setHintVisible(false);
     }
     if (!transition({ type: "OPEN_REQUEST" })) {
       if (targetAnchorId !== null) finishNavigationSequence();
       return;
     }
+    bookSounds.play("slide", { durationMs: FRONT_MOVE_MS, pan: [0, 1] });
     schedule(() => {
       transition({ type: "FRONT_SLOT_REACHED" });
       schedule(() => adapterRef.current?.next(), FRONT_PAUSE_MS);
@@ -215,7 +259,6 @@ export function BookAssembly() {
 
   const openFromFront = useCallback(() => {
     if (navigationLocked() || stateRef.current !== "closed-front-centered") return;
-    setHintVisible(false);
     startFrontOpening(null);
   }, [navigationLocked, startFrontOpening]);
 
@@ -314,6 +357,8 @@ export function BookAssembly() {
 
     adapter.on("changeState", (event: { state: string }) => {
       engineBusyRef.current = event.state !== "read";
+      if (event.state === "flipping") playTurn(adapter, adapter.getFlippingTime());
+      else if (event.state === "user_fold") bookSounds.play("lift", { durationMs: LIFT_MS });
       if (event.state !== "read") return;
 
       const pageIndex = adapter.getCurrentPageIndex();
@@ -338,6 +383,7 @@ export function BookAssembly() {
         }
       } else if (stateRef.current === "closing-front" && pageIndex === 0) {
         if (transition({ type: "FRONT_CLOSED" })) {
+          bookSounds.play("slide", { durationMs: FRONT_MOVE_MS, pan: [1, 0] });
           schedule(() => transition({ type: "FRONT_RECENTERED" }), FRONT_MOVE_MS);
         }
       } else if (
@@ -372,6 +418,7 @@ export function BookAssembly() {
       ? 0
       : currentAnchor?.bookProgress ?? 0;
   const stack = paperStackThickness(progress);
+  const hint = hintForBook(state, currentPageIndex);
 
   useEffect(() => {
     tabsViewRef.current?.sync({
@@ -399,11 +446,19 @@ export function BookAssembly() {
     setShellRotation(0);
     setShellRecentering(false);
 
-    schedule(() => setShellRotation(180), 16);
+    schedule(() => {
+      setShellRotation(180);
+      bookSounds.play("rotate", { durationMs: ROTATE_MS, pan: [-1, 1] });
+    }, 16);
     schedule(() => {
       transition({ type: "ROTATE_FINISHED" });
       schedule(() => {
         setShellRecentering(true);
+        bookSounds.play("slide", { durationMs: RECENTER_MS, pan: [1, 0] });
+        schedule(
+          () => bookSounds.play("place", { durationMs: PLACE_MS }),
+          RECENTER_MS + SHELL_SETTLE_MS - PLACE_LEAD_MS,
+        );
         schedule(() => {
           adapterRef.current?.turnToPage(0);
           setCurrentPageIndex(0);
@@ -412,7 +467,7 @@ export function BookAssembly() {
             setShellVisible(false);
             setShellRotation(0);
             setShellRecentering(false);
-          }, 16);
+          }, SHELL_SETTLE_MS);
         }, RECENTER_MS);
       }, FRONT_PAUSE_MS);
     }, ROTATE_MS + 16);
@@ -495,6 +550,7 @@ export function BookAssembly() {
         if (cancelled) {
           adapter.cancelPointer();
         } else if (gesture.moved) {
+          playTurn(adapter, RELEASED_TURN_MS);
           adapter.endPointer(
             clientPointToBookPoint(host.getBoundingClientRect(), event.clientX, event.clientY),
           );
@@ -656,8 +712,8 @@ export function BookAssembly() {
         </div>
       </div>
 
-      {hintVisible && (
-        <p className="book-hint">点击封面打开</p>
+      {hint && (
+        <p key={hint} className="book-hint" lang="en">{hint}</p>
       )}
       <span className="sr-only" aria-live="polite">
         {currentAnchor?.id ?? state}
