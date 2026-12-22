@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -99,7 +100,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const [artworkForm, setArtworkForm] = useState<ArtworkForm>(emptyArtworkForm);
   const [editArtworkForm, setEditArtworkForm] = useState<EditArtworkForm>(emptyEditArtworkForm);
   const [editPathTouched, setEditPathTouched] = useState(false);
-  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
+  const [deletingArtworkId, setDeletingArtworkId] = useState("");
   const [blankForm, setBlankForm] = useState<BlankForm>(emptyBlankForm);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
@@ -108,7 +109,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const [artworkIdTouched, setArtworkIdTouched] = useState(false);
   const [artworkPathTouched, setArtworkPathTouched] = useState(false);
   const [autoExtension, setAutoExtension] = useState("");
-  const editPanelRef = useRef<HTMLElement>(null);
+  const heldCardRef = useRef<{ card: HTMLElement; top: number } | null>(null);
   const importPanelRef = useRef<HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -132,7 +133,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   const selectedEditArtwork = artworksById.get(editArtworkForm.artworkId);
   const editOwners = artworkOwners(state, editArtworkForm.artworkId);
   const editOwner = editOwners.length === 1 ? editOwners[0] : undefined;
-  const editReadOnly = Boolean(selectedEditArtwork && (!editOwner || !isSimpleEditableLayout(editOwner.layout)));
+  const canEditSelected = Boolean(selectedEditArtwork && editOwner && isSimpleEditableLayout(editOwner.layout));
   const busy = status === "analyzing" || status === "saving" || status === "reordering";
 
   useEffect(() => {
@@ -149,12 +150,6 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
           dateYear: previous.dateYear || year,
         }));
         setBlankForm((previous) => ({ ...previous, sectionYear: previous.sectionYear || year }));
-        const firstArtwork = nextState.artworks[0];
-        if (firstArtwork) {
-          setEditArtworkForm((previous) => previous.artworkId
-            ? previous
-            : editFormFromArtwork(firstArtwork, editableLayoutForArtwork(nextState, firstArtwork.id) ?? ""));
-        }
         setStatus("ready");
       })
       .catch((loadError) => {
@@ -228,9 +223,46 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     importPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
 
-  function editFromCard(artworkId: string): void {
-    selectEditArtwork(artworkId);
-    editPanelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  // Opening one card closes the one above it. Hold the clicked card where it is
+  // on screen, so the form unfolds under the pointer instead of jumping away.
+  function holdCard(button: HTMLElement): void {
+    const card = button.closest<HTMLElement>("[data-layout-id]");
+    heldCardRef.current = card ? { card, top: card.getBoundingClientRect().top } : null;
+  }
+
+  useLayoutEffect(() => {
+    const held = heldCardRef.current;
+    heldCardRef.current = null;
+    if (!held?.card.isConnected) return;
+    const shift = held.card.getBoundingClientRect().top - held.top;
+    if (shift !== 0) window.scrollBy(0, shift);
+  }, [editArtworkForm.artworkId, deletingArtworkId]);
+
+  function closeEdit(): void {
+    setEditArtworkForm(emptyEditArtworkForm);
+    setEditPathTouched(false);
+  }
+
+  function toggleEdit(artworkId: string, button: HTMLElement): void {
+    holdCard(button);
+    setDeletingArtworkId("");
+    setError("");
+    setMessage("");
+    const artwork = artworksById.get(artworkId);
+    if (!artwork || editArtworkForm.artworkId === artworkId) {
+      closeEdit();
+      return;
+    }
+    setEditArtworkForm(editFormFromArtwork(artwork, editableLayoutForArtwork(state, artworkId) ?? ""));
+    setEditPathTouched(false);
+  }
+
+  function toggleDelete(artworkId: string, button: HTMLElement): void {
+    holdCard(button);
+    closeEdit();
+    setError("");
+    setMessage("");
+    setDeletingArtworkId((previous) => previous === artworkId ? "" : artworkId);
   }
 
   function targetOptionLabel(layout: BookLayoutEntry, index: number): string {
@@ -242,25 +274,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     return `第 ${index + 1} 个 · ${name}${date} · ${layoutLabel(layout.layout)}`;
   }
 
-  function selectEditArtwork(artworkId: string): void {
-    setDeleteConfirmationOpen(false);
-    const artwork = artworksById.get(artworkId);
-    if (!artwork) {
-      setEditArtworkForm(emptyEditArtworkForm);
-      setEditPathTouched(false);
-      return;
-    }
-    setEditArtworkForm(editFormFromArtwork(artwork, editableLayoutForArtwork(state, artworkId) ?? ""));
-    setEditPathTouched(false);
-    setError("");
-    setMessage("");
-  }
-
   function updateEditField(field: keyof EditArtworkForm, value: string): void {
-    if (field === "artworkId") {
-      selectEditArtwork(value);
-      return;
-    }
     if (field === "destinationRelativePath") setEditPathTouched(true);
     setEditArtworkForm((previous) => ({ ...previous, [field]: value }));
   }
@@ -388,7 +402,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
   }
 
   async function handleSaveEdit(): Promise<void> {
-    if (busy || !selectedEditArtwork || editReadOnly) return;
+    if (busy || !selectedEditArtwork || !canEditSelected) return;
     try {
       const sectionYear = parseRequiredInteger(editArtworkForm.sectionYear, "放在哪一年");
       const dateYear = parseRequiredInteger(editArtworkForm.dateYear, "创作日期的年份");
@@ -412,14 +426,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
       setMessage("");
       const nextState = await api.editArtwork(input);
       setState(nextState);
-      const nextArtwork = nextState.artworks.find((artwork) => artwork.id === selectedEditArtwork.id);
-      if (nextArtwork) {
-        setEditArtworkForm(editFormFromArtwork(
-          nextArtwork,
-          editableLayoutForArtwork(nextState, nextArtwork.id) ?? "",
-        ));
-      }
-      setEditPathTouched(false);
+      closeEdit();
       setMessage("修改已保存");
       setStatus("ready");
     } catch (editError) {
@@ -428,28 +435,14 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     }
   }
 
-  function requestDeleteArtwork(): void {
-    if (busy || !selectedEditArtwork || editReadOnly) return;
-    setDeleteConfirmationOpen(true);
-    setError("");
-    setMessage("");
-  }
-
-  async function handleDeleteArtwork(): Promise<void> {
-    if (busy || !selectedEditArtwork || editReadOnly) return;
+  async function handleDeleteArtwork(artworkId: string): Promise<void> {
+    if (busy) return;
     try {
       setStatus("saving");
       setError("");
       setMessage("");
-      const deletedArtworkId = selectedEditArtwork.id;
-      const nextState = await api.deleteArtwork({ artworkId: deletedArtworkId });
-      setState(nextState);
-      const nextArtwork = nextState.artworks[0];
-      setEditArtworkForm(nextArtwork
-        ? editFormFromArtwork(nextArtwork, editableLayoutForArtwork(nextState, nextArtwork.id) ?? "")
-        : emptyEditArtworkForm);
-      setEditPathTouched(false);
-      setDeleteConfirmationOpen(false);
+      setState(await api.deleteArtwork({ artworkId }));
+      setDeletingArtworkId("");
       setMessage("已删除");
       setStatus("ready");
     } catch (deleteError) {
@@ -529,12 +522,64 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
     void handleReorder({ sectionYear: section.year, layoutId: source.layoutId, targetIndex });
   }
 
+  function renderEditForm() {
+    return (
+      <div className="editor-card-form" data-testid="card-edit-form">
+        <div className="editor-form-grid">
+          {selectedEditArtwork?.pageSrc && (
+            <ArtworkImage pageSrc={selectedEditArtwork.pageSrc} className="editor-edit-preview editor-field-wide" />
+          )}
+          <label className="editor-field-wide">标题<input name="editTitle" value={editArtworkForm.title} placeholder="可以不填" disabled={busy} onInput={(event) => updateEditField("title", event.currentTarget.value)} /></label>
+          <label>创作日期·年<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
+          <label>月<input name="editDateMonth" inputMode="numeric" value={editArtworkForm.dateMonth} placeholder="可不填" disabled={busy} onInput={(event) => updateEditField("dateMonth", event.currentTarget.value)} /></label>
+          <label>日<input name="editDateDay" inputMode="numeric" value={editArtworkForm.dateDay} placeholder="可不填" disabled={busy} onInput={(event) => updateEditField("dateDay", event.currentTarget.value)} /></label>
+          <label>放进哪一年<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} />
+            {editsIntoNewYear && <span className="editor-field-hint" data-testid="edit-new-year-hint">还没有 {editArtworkForm.sectionYear} 年，保存时会自动加上</span>}
+          </label>
+          <label className="editor-field-wide">版式
+            <select name="editLayout" value={editArtworkForm.layout} disabled={busy} onChange={(event) => updateEditField("layout", event.target.value)}>
+              <option value="full">{LAYOUT_LABELS.full}</option>
+              <option value="single">{LAYOUT_LABELS.single}</option>
+              <option value="spread-full">{LAYOUT_LABELS["spread-full"]}</option>
+              <option value="spread-margin">{LAYOUT_LABELS["spread-margin"]}</option>
+            </select>
+          </label>
+        </div>
+        <details className="editor-details">
+          <summary>文件位置：<span data-testid="edit-proposed-path">{editArtworkForm.destinationRelativePath}</span></summary>
+          <div className="editor-form-grid">
+            <label className="editor-field-wide">保存到<input name="editDestinationRelativePath" value={editArtworkForm.destinationRelativePath} disabled={busy} onInput={(event) => updateEditField("destinationRelativePath", event.currentTarget.value)} /></label>
+          </div>
+        </details>
+        <div className="editor-card-actions">
+          <button className="editor-primary-button" data-testid="edit-artwork" type="button" disabled={busy} onClick={() => void handleSaveEdit()}>保存修改</button>
+          <button className="editor-secondary-button" data-testid="cancel-edit-artwork" type="button" disabled={busy} onClick={(event) => toggleEdit(editArtworkForm.artworkId, event.currentTarget)}>取消</button>
+        </div>
+      </div>
+    );
+  }
+
+  function renderDeleteConfirmation(artwork: EditorState["artworks"][number]) {
+    return (
+      <div className="editor-delete-confirmation" data-testid="delete-confirmation" role="alertdialog" aria-label="确认删除作品">
+        <p>确定删除「{artworkTitle(artwork, artwork.id)}」吗？图片文件 {relativeArtworkPath(artwork.pageSrc)} 也会一起删掉。</p>
+        <div className="editor-card-actions">
+          <button className="editor-primary-button editor-danger-button" data-testid="confirm-delete-artwork" type="button" disabled={busy} onClick={() => void handleDeleteArtwork(artwork.id)}>确定删除</button>
+          <button className="editor-secondary-button" data-testid="cancel-delete-artwork" type="button" disabled={busy} onClick={(event) => toggleDelete(artwork.id, event.currentTarget)}>取消</button>
+        </div>
+      </div>
+    );
+  }
+
   function renderLayoutCard(section: YearSection, layout: BookLayoutEntry, index: number) {
     const opaque = layout.layout === "feature-pair" || layout.layout === "collage";
     const isInsertTarget = String(section.year) === artworkForm.sectionYear
       && artworkForm.insertionKind !== "section-end"
       && artworkForm.insertionTarget === layout.id;
-    const isEditing = layout.items.some((item) => item.artworkId === editArtworkForm.artworkId);
+    const isEditing = canEditSelected && layout.items.some((item) => item.artworkId === editArtworkForm.artworkId);
+    const deletingArtwork = opaque || !layout.items.some((item) => item.artworkId === deletingArtworkId)
+      ? undefined
+      : artworksById.get(deletingArtworkId);
     return (
       <article
         className={`editor-layout-card${isInsertTarget ? " is-insert-target" : ""}${isEditing ? " is-editing" : ""}`}
@@ -542,7 +587,8 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         data-layout-id={layout.id}
         data-section-year={section.year}
         data-opaque={opaque ? "true" : "false"}
-        draggable={!busy}
+        // Dragging would fight with selecting text inside the open form.
+        draggable={!busy && !isEditing}
         onDragStart={(event) => handleDragStart(event, section.year, layout.id)}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => handleDrop(event, section, layout.id)}
@@ -570,21 +616,35 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
                     {artwork && <span>{displayDate(artwork)}</span>}
                   </div>
                   {!opaque && artwork && (
-                    <button
-                      className="editor-card-button"
-                      data-testid="card-edit"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => editFromCard(artwork.id)}
-                    >
-                      编辑
-                    </button>
+                    <div className="editor-card-buttons">
+                      <button
+                        className="editor-card-button"
+                        data-testid="card-edit"
+                        type="button"
+                        aria-expanded={isEditing}
+                        disabled={busy}
+                        onClick={(event) => toggleEdit(artwork.id, event.currentTarget)}
+                      >
+                        {isEditing ? "收起" : "编辑"}
+                      </button>
+                      <button
+                        className="editor-card-button editor-card-button--danger"
+                        data-testid="card-delete"
+                        type="button"
+                        disabled={busy}
+                        onClick={(event) => toggleDelete(artwork.id, event.currentTarget)}
+                      >
+                        删除
+                      </button>
+                    </div>
                   )}
                 </div>
               );
             })}
           </div>
         )}
+        {isEditing && renderEditForm()}
+        {deletingArtwork && renderDeleteConfirmation(deletingArtwork)}
         {!opaque && (
           <button
             className="editor-card-insert"
@@ -634,7 +694,7 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
         <section className="editor-panel editor-import-panel" aria-labelledby="import-heading" ref={importPanelRef}>
           <div className="editor-panel-heading">
             <div>
-              <p className="editor-kicker">原图不会被压缩或改动</p>
+              <p className="editor-kicker">原图不压缩，只去掉照片里的拍摄位置</p>
               <h2 id="import-heading">添加新作品</h2>
             </div>
             {analysis && <span className="editor-analysis-state">图片已读取</span>}
@@ -739,82 +799,6 @@ export function EditorApp({ api = editorApi, objectUrlApi = browserObjectUrlApi 
           <button className="editor-primary-button" data-testid="save-artwork" type="button" disabled={!analysis || busy} onClick={() => void handleSaveArtwork()}>
             保存新作品
           </button>
-        </section>
-
-        <section className="editor-panel editor-edit-panel" aria-labelledby="edit-heading" ref={editPanelRef}>
-          <div className="editor-panel-heading">
-            <div>
-              <p className="editor-kicker">也可以在作品列表里点「编辑」</p>
-              <h2 id="edit-heading">修改已有作品</h2>
-            </div>
-          </div>
-          {state?.artworks.length ? (
-            <>
-              <div className="editor-form-grid">
-                <label className="editor-field-wide">作品
-                  <select name="editArtwork" value={editArtworkForm.artworkId} onChange={(event) => selectEditArtwork(event.target.value)} disabled={busy}>
-                    {state.artworks.map((artwork) => <option key={artwork.id} value={artwork.id}>{artworkTitle(artwork, artwork.id)} · {displayDate(artwork)}</option>)}
-                  </select>
-                </label>
-                {selectedEditArtwork?.pageSrc && (
-                  <ArtworkImage pageSrc={selectedEditArtwork.pageSrc} className="editor-edit-preview editor-field-wide" />
-                )}
-                <label className="editor-field-wide">标题<input name="editTitle" value={editArtworkForm.title} disabled={busy || editReadOnly} onInput={(event) => updateEditField("title", event.currentTarget.value)} /></label>
-                <label>创作日期·年<input name="editDateYear" inputMode="numeric" value={editArtworkForm.dateYear} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateYear", event.currentTarget.value)} /></label>
-                <label>月<input name="editDateMonth" inputMode="numeric" value={editArtworkForm.dateMonth} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateMonth", event.currentTarget.value)} /></label>
-                <label>日<input name="editDateDay" inputMode="numeric" value={editArtworkForm.dateDay} disabled={busy || editReadOnly} onInput={(event) => updateEditField("dateDay", event.currentTarget.value)} /></label>
-                <label>放进哪一年<input name="editSectionYear" inputMode="numeric" value={editArtworkForm.sectionYear} disabled={busy || editReadOnly} onInput={(event) => updateEditSectionYear(event.currentTarget.value)} />
-                  {editsIntoNewYear && <span className="editor-field-hint" data-testid="edit-new-year-hint">还没有 {editArtworkForm.sectionYear} 年，保存时会自动加上</span>}
-                </label>
-                <label>版式
-                  <select name="editLayout" value={editArtworkForm.layout} disabled={busy || editReadOnly} onChange={(event) => updateEditField("layout", event.target.value)}>
-                    {editArtworkForm.layout === "" && <option value="" disabled>只读</option>}
-                    <option value="full">{LAYOUT_LABELS.full}</option>
-                    <option value="single">{LAYOUT_LABELS.single}</option>
-                    <option value="spread-full">{LAYOUT_LABELS["spread-full"]}</option>
-                    <option value="spread-margin">{LAYOUT_LABELS["spread-margin"]}</option>
-                  </select>
-                </label>
-              </div>
-              <details className="editor-details">
-                <summary>文件位置</summary>
-                <div className="editor-form-grid">
-                  <label className="editor-field-wide">保存到<input name="editDestinationRelativePath" value={editArtworkForm.destinationRelativePath} disabled={busy || editReadOnly} onInput={(event) => updateEditField("destinationRelativePath", event.currentTarget.value)} /></label>
-                </div>
-              </details>
-              {selectedEditArtwork && (
-                <p className="editor-edit-proposed-path" data-testid="edit-proposed-path">
-                  保存位置：{editArtworkForm.destinationRelativePath}
-                </p>
-              )}
-              {selectedEditArtwork && editReadOnly && (
-                <p className="editor-readonly" data-testid="edit-readonly">
-                  这张作品在「主图配小图」或「拼贴」版式里，这里只能查看，不能修改。
-                </p>
-              )}
-              <button className="editor-primary-button" data-testid="edit-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={() => void handleSaveEdit()}>
-                保存修改
-              </button>
-              <button className="editor-secondary-button" data-testid="delete-artwork" type="button" disabled={!selectedEditArtwork || busy || editReadOnly} onClick={requestDeleteArtwork}>
-                删除这张作品
-              </button>
-              {deleteConfirmationOpen && selectedEditArtwork && (
-                <div className="editor-delete-confirmation" data-testid="delete-confirmation" role="alertdialog" aria-label="确认删除作品">
-                  <p>
-                    确定删除「{artworkTitle(selectedEditArtwork, selectedEditArtwork.id)}」吗？图片文件 {relativeArtworkPath(selectedEditArtwork.pageSrc)} 也会一起删掉。
-                  </p>
-                  <button className="editor-primary-button" data-testid="confirm-delete-artwork" type="button" disabled={busy || editReadOnly} onClick={() => void handleDeleteArtwork()}>
-                    确定删除
-                  </button>
-                  <button className="editor-secondary-button" data-testid="cancel-delete-artwork" type="button" disabled={busy} onClick={() => setDeleteConfirmationOpen(false)}>
-                    取消
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <p>还没有作品。</p>
-          )}
         </section>
 
         <section className="editor-panel editor-blank-panel" aria-labelledby="blank-heading">

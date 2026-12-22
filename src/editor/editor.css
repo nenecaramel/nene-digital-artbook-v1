@@ -122,6 +122,11 @@ button:disabled {
 }
 
 .editor-statusbar {
+  /* Cards are edited far down the page; results must stay in view. */
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  background: #f2eee6;
   display: flex;
   min-height: 38px;
   align-items: center;
@@ -143,6 +148,8 @@ button:disabled {
   grid-template-areas:
     "import sequence"
     "blank sequence";
+  /* The long list must not push the blank-page panel down the left column. */
+  grid-template-rows: auto 1fr;
   align-items: start;
   gap: 18px;
 }
@@ -427,6 +434,7 @@ button:disabled {
       "import"
       "blank"
       "sequence";
+    grid-template-rows: none;
   }
 }
 
@@ -548,4 +556,52 @@ button:disabled {
 
 .editor-layout-card.is-editing {
   background: #f2eee6;
+}
+
+/* Editing and deleting happen inside the card */
+.editor-layout-item > .editor-card-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.editor-card-button--danger {
+  color: #a43e30;
+}
+
+.editor-card-button--danger:hover {
+  border-color: #a43e30;
+  color: #a43e30;
+}
+
+.editor-layout-card.is-editing,
+.editor-layout-card.is-editing:active {
+  cursor: default;
+}
+
+.editor-card-form,
+.editor-delete-confirmation {
+  margin-top: 13px;
+  padding-top: 14px;
+  border-top: 1px solid #d8d1c5;
+}
+
+.editor-card-form .editor-details {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.editor-delete-confirmation p {
+  margin-bottom: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.editor-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.editor-danger-button {
+  border-color: #a43e30;
+  background: #a43e30;
 }

@@ -268,6 +268,13 @@ function objectUrlApi(log: string[]): ObjectUrlApi {
   };
 }
 
+async function clickIn(container: HTMLElement, layoutId: string, testId: string): Promise<void> {
+  const button = container.querySelector<HTMLButtonElement>(`[data-layout-id='${layoutId}'] button[data-testid='${testId}']`);
+  assert.ok(button, `${layoutId} has no ${testId}`);
+  await act(async () => { button.click(); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+}
+
 function layoutOrder(container: HTMLElement, sectionYear = 2023): string[] {
   const section = container.querySelector<HTMLElement>(`[aria-labelledby='year-${sectionYear}']`) ?? container;
   return [...section.querySelectorAll<HTMLElement>("[data-layout-id]")]
@@ -412,7 +419,7 @@ test("editing a simple artwork exposes no id editor and suggests a same-extensio
   const setup = createApi();
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
-    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "existing");
+    await clickIn(mounted.container, "existing-layout", "card-edit");
     assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editArtworkId']"), null);
     assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")?.value, "Existing");
     assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editDestinationRelativePath']")?.value, "2023/existing.png");
@@ -420,7 +427,7 @@ test("editing a simple artwork exposes no id editor and suggests a same-extensio
     await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editSectionYear']")!, "2025");
     assert.equal(
       mounted.container.querySelector<HTMLElement>("[data-testid='edit-proposed-path']")?.textContent,
-      "保存位置：2025/existing.png",
+      "2025/existing.png",
     );
     await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Edited Existing");
     await act(async () => {
@@ -441,125 +448,76 @@ test("editing a simple artwork exposes no id editor and suggests a same-extensio
   }
 });
 
-test("initial edit selection reflects its existing non-full simple layout", async () => {
+test("the edit form opens inside its own card, one at a time, and folds away again", async () => {
   const state = fixtureState();
   state.years[0].layouts[0].layout = "spread-full";
   const setup = createApi(state);
   const mounted = await mountApp(setup.api, objectUrlApi([]));
+  const forms = () => [...mounted.container.querySelectorAll<HTMLElement>("[data-testid='card-edit-form']")]
+    .map((form) => form.closest<HTMLElement>("[data-layout-id]")!.dataset.layoutId);
   try {
+    assert.deepEqual(forms(), []);
+    await clickIn(mounted.container, "existing-layout", "card-edit");
+    assert.deepEqual(forms(), ["existing-layout"]);
     assert.equal(
       mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value,
       "spread-full",
     );
-  } finally {
-    mounted.cleanup();
-  }
-});
+    assert.equal(
+      mounted.container.querySelector<HTMLElement>("[data-layout-id='existing-layout']")!.getAttribute("draggable"),
+      "false",
+    );
 
-test("successful non-full edit refresh preserves layout for a later metadata-only save", async () => {
-  const state = fixtureState();
-  state.years[0].layouts[0].layout = "spread-full";
-  const setup = createApi(state);
-  const mounted = await mountApp(setup.api, objectUrlApi([]));
-  try {
-    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")!, "spread-margin");
-    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "First edit");
-    await act(async () => {
-      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
-    });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-
-    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
-
-    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Metadata only");
-    await act(async () => {
-      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")!.click();
-    });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-
-    assert.equal(setup.calls.editArtwork.length, 2);
-    assert.equal(setup.calls.editArtwork[0].layout, "spread-margin");
-    assert.equal(setup.calls.editArtwork[1].layout, "spread-margin");
-    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
-  } finally {
-    mounted.cleanup();
-  }
-});
-
-test("complex artwork selection is visibly read-only in the edit workflow", async () => {
-  const state = fixtureState();
-  state.artworks.push({
-    id: "complex-only",
-    title: "Complex only",
-    pageSrc: "/artworks/2023/complex-only.png",
-    width: 900,
-    height: 900,
-    date: { year: 2023 },
-    hidden: false,
-  });
-  state.years[0].layouts.push({
-    id: "complex-only-layout",
-    layout: "collage",
-    items: [{
-      artworkId: "complex-only",
-      placement: { x: 0.1, y: 0.1, width: 0.4, height: 0.4, fit: "contain", rotationDeg: 0 },
-    }],
-  });
-  const setup = createApi(state);
-  const mounted = await mountApp(setup.api, objectUrlApi([]));
-  try {
-    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "complex-only");
-    assert.match(mounted.container.querySelector<HTMLElement>("[data-testid='edit-readonly']")?.textContent ?? "", /只能查看/);
-    assert.equal(mounted.container.querySelector<HTMLButtonElement>("button[data-testid='edit-artwork']")?.disabled, true);
+    await clickIn(mounted.container, "right-layout", "card-edit");
+    assert.deepEqual(forms(), ["right-layout"]);
+    await clickIn(mounted.container, "right-layout", "card-edit");
+    assert.deepEqual(forms(), []);
     assert.equal(setup.calls.editArtwork.length, 0);
   } finally {
     mounted.cleanup();
   }
 });
 
-test("delete requires explicit confirmation and cancel leaves the selected artwork unchanged", async () => {
-  const setup = createApi();
+test("saving closes the card and reopening it keeps the saved layout for a metadata-only save", async () => {
+  const state = fixtureState();
+  state.years[0].layouts[0].layout = "spread-full";
+  const setup = createApi(state);
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
-    await act(async () => {
-      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='delete-artwork']")!.click();
-    });
-    const confirmation = mounted.container.querySelector<HTMLElement>("[data-testid='delete-confirmation']");
-    assert.match(confirmation?.textContent ?? "", /Existing|existing|2023\/existing\.png/);
-    assert.equal(setup.calls.deleteArtwork.length, 0);
+    await clickIn(mounted.container, "existing-layout", "card-edit");
+    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")!, "spread-margin");
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "First edit");
+    await clickIn(mounted.container, "existing-layout", "edit-artwork");
+    assert.equal(mounted.container.querySelector("[data-testid='card-edit-form']"), null);
+    assert.match(mounted.container.querySelector("[data-testid='status']")?.textContent ?? "", /修改已保存/);
 
-    await act(async () => {
-      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='cancel-delete-artwork']")!.click();
-    });
-    assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
-    assert.equal(setup.calls.deleteArtwork.length, 0);
-    assert.ok(mounted.container.querySelector("option[value='existing']"));
+    await clickIn(mounted.container, "existing-layout", "card-edit");
+    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editLayout']")?.value, "spread-margin");
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Metadata only");
+    await clickIn(mounted.container, "existing-layout", "edit-artwork");
+
+    assert.deepEqual(setup.calls.editArtwork.map((call) => call.layout), ["spread-margin", "spread-margin"]);
   } finally {
     mounted.cleanup();
   }
 });
 
-test("confirming delete refreshes state and removes only the selected artwork", async () => {
+test("a failed save keeps the card open with what was typed", async () => {
   const setup = createApi();
+  setup.api.editArtwork = async () => { throw new Error("disk full"); };
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
-    await act(async () => {
-      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='delete-artwork']")!.click();
-    });
-    await act(async () => {
-      mounted.container.querySelector<HTMLButtonElement>("button[data-testid='confirm-delete-artwork']")!.click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    assert.deepEqual(setup.calls.deleteArtwork, [{ artworkId: "existing" }]);
-    assert.equal(mounted.container.querySelector("option[value='existing']"), null);
-    assert.equal(mounted.container.querySelector("[data-layout-id='existing-layout']"), null);
-    assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
+    await clickIn(mounted.container, "existing-layout", "card-edit");
+    await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")!, "Keep me");
+    await clickIn(mounted.container, "existing-layout", "edit-artwork");
+    assert.match(mounted.container.querySelector("[role='alert']")?.textContent ?? "", /disk full/);
+    assert.equal(mounted.container.querySelector<HTMLInputElement>("input[name='editTitle']")?.value, "Keep me");
   } finally {
     mounted.cleanup();
   }
 });
 
-test("complex artwork stays read-only and cannot open deletion confirmation", async () => {
+test("complex artwork offers neither editing nor deleting", async () => {
   const state = fixtureState();
   state.artworks.push({
     id: "complex-only",
@@ -581,12 +539,47 @@ test("complex artwork stays read-only and cannot open deletion confirmation", as
   const setup = createApi(state);
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
-    await changeValue(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")!, "complex-only");
-    const deleteButton = mounted.container.querySelector<HTMLButtonElement>("button[data-testid='delete-artwork']")!;
-    assert.equal(deleteButton.disabled, true);
-    await act(async () => deleteButton.click());
+    const card = mounted.container.querySelector<HTMLElement>("[data-layout-id='complex-only-layout']")!;
+    assert.match(card.textContent ?? "", /只读/);
+    assert.equal(card.querySelector("[data-testid='card-edit']"), null);
+    assert.equal(card.querySelector("[data-testid='card-delete']"), null);
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("delete asks inside the card first and cancel leaves the artwork unchanged", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    await clickIn(mounted.container, "existing-layout", "card-edit");
+    await clickIn(mounted.container, "existing-layout", "card-delete");
+    assert.equal(mounted.container.querySelector("[data-testid='card-edit-form']"), null);
+    const confirmation = mounted.container.querySelector<HTMLElement>(
+      "[data-layout-id='existing-layout'] [data-testid='delete-confirmation']",
+    );
+    assert.match(confirmation?.textContent ?? "", /Existing.*2023\/existing\.png/s);
+    assert.equal(setup.calls.deleteArtwork.length, 0);
+
+    await clickIn(mounted.container, "existing-layout", "cancel-delete-artwork");
     assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
     assert.equal(setup.calls.deleteArtwork.length, 0);
+    assert.ok(mounted.container.querySelector("[data-layout-id='existing-layout']"));
+  } finally {
+    mounted.cleanup();
+  }
+});
+
+test("confirming delete removes only the artwork on that card", async () => {
+  const setup = createApi();
+  const mounted = await mountApp(setup.api, objectUrlApi([]));
+  try {
+    const before = layoutOrder(mounted.container);
+    await clickIn(mounted.container, "right-layout", "card-delete");
+    await clickIn(mounted.container, "right-layout", "confirm-delete-artwork");
+    assert.deepEqual(setup.calls.deleteArtwork, [{ artworkId: "second" }]);
+    assert.deepEqual(layoutOrder(mounted.container), before.filter((id) => id !== "right-layout"));
+    assert.equal(mounted.container.querySelector("[data-testid='delete-confirmation']"), null);
   } finally {
     mounted.cleanup();
   }
@@ -596,6 +589,7 @@ test("a manually edited destination is not silently replaced by section-year sug
   const setup = createApi();
   const mounted = await mountApp(setup.api, objectUrlApi([]));
   try {
+    await clickIn(mounted.container, "existing-layout", "card-edit");
     await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editDestinationRelativePath']")!, "custom/existing.png");
     await changeValue(mounted.container.querySelector<HTMLInputElement>("input[name='editSectionYear']")!, "2025");
     assert.equal(
@@ -806,11 +800,8 @@ test("layout cards set the insert position and open an artwork for editing", asy
     assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='insertionTarget']")?.value, "blank-layout");
     assert.match(card.className, /is-insert-target/);
 
-    const secondCard = mounted.container.querySelector<HTMLElement>("[data-layout-id='right-layout']")!;
-    await act(async () => {
-      secondCard.querySelector<HTMLButtonElement>("button[data-testid='card-edit']")!.click();
-    });
-    assert.equal(mounted.container.querySelector<HTMLSelectElement>("select[name='editArtwork']")?.value, "second");
+    await clickIn(mounted.container, "right-layout", "card-edit");
+    assert.ok(mounted.container.querySelector("[data-layout-id='right-layout'] [data-testid='card-edit-form']"));
   } finally {
     mounted.cleanup();
   }
@@ -830,6 +821,7 @@ test("thumbnails load the display JPEG and fall back to the original if it is mi
       card.querySelector<HTMLImageElement>("img.editor-thumbnail")!.getAttribute("src"),
       "/artworks/2023/existing.png",
     );
+    await clickIn(mounted.container, "existing-layout", "card-edit");
     const preview = mounted.container.querySelector<HTMLImageElement>("img.editor-edit-preview");
     assert.match(preview?.getAttribute("src") ?? "", /^\/artworks-display\//);
   } finally {

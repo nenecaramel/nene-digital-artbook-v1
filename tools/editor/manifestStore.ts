@@ -16,6 +16,7 @@ import {
 } from "../../src/content/artbookContent";
 import { toDisplayRelativePath } from "../../src/content/displayArtworkPath";
 import { analyzeImageBytes, type AnalyzedImage } from "./imageMetadata";
+import { stripImageLocation } from "./stripLocation";
 
 const DISPLAY_MAX_DIMENSION = 2400;
 const DISPLAY_JPEG_QUALITY = 90;
@@ -246,7 +247,9 @@ export function createManifestStore(
     }
   };
 
-  const stageImage = async (originalName: string, bytes: Uint8Array): Promise<StagedArtwork> => {
+  const stageImage = async (originalName: string, uploaded: Uint8Array): Promise<StagedArtwork> => {
+    // Both the original and its display copy are published, so clean it before either exists.
+    const bytes = stripImageLocation(uploaded);
     const analysis = analyzeImageBytes(bytes);
     const token = randomUUID();
     const stagedPath = resolve(stagingRoot, token);
