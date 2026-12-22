@@ -688,6 +688,7 @@ export function BookAssembly() {
             >
               <div
                 className="closed-shell"
+                data-turning={shellRotation > 0}
                 style={{ transform: `rotateY(${shellRotation}deg)` }}
               >
                 <div className="closed-shell__face closed-shell__face--back">
