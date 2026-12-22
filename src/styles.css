@@ -23,6 +23,7 @@ body,
 
 body {
   overflow: hidden;
+  overscroll-behavior: none;
   background: #ece9e3;
 }
 
@@ -37,6 +38,8 @@ button {
   min-height: 100%;
   overflow: hidden;
   background: #ece9e3;
+  /* In-app browsers otherwise drag the whole page around or zoom on quick taps. */
+  touch-action: none;
 }
 
 .book-stage {

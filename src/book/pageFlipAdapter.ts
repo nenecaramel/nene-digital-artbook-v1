@@ -5,6 +5,7 @@ import {
   terminalParkedFinalTabBand,
   type PhysicalTabFramePoint,
 } from "./physicalTabFrameSync";
+import { isAppleWebKit } from "./appleWebKit";
 import { createSteadyClock } from "./steadyClock";
 import {
   buildTerminalBackCoverBottomClip,
@@ -77,6 +78,7 @@ type PhysicalLeafFlipController = {
 
 type PhysicalLeafRender = {
   render: (timer: number) => void;
+  safari: boolean;
   drawFrame: () => void;
   flippingPage: PhysicalLeafPage | null;
   bottomPage: PhysicalLeafPage | null;
@@ -206,6 +208,14 @@ function installSteadyClock(instance: PageFlipInstance): void {
   render.render = (timer) => originalRender(clock(timer));
 }
 
+/** PageFlip draws clipped pages without a 3D layer in Safari, because WebKit
+    misplaces clip-path on one. It only looks for Safari's name, so in-app
+    browsers such as WeChat missed that path. */
+function installWebKitDrawing(instance: PageFlipInstance): void {
+  if (!isAppleWebKit(globalThis.navigator?.userAgent ?? "")) return;
+  (instance as PageFlipInternals).getRender().safari = true;
+}
+
 function legacyPageMarkup(page: EnginePageDescriptor): string {
   if (page.role === "front-cover-outer") {
     return '<span class="page-cover-title">NENE</span>';
@@ -328,6 +338,7 @@ export function createPageFlipAdapter(host: HTMLElement): PageFlipAdapter {
         instance?.loadFromHTML(engineRoot!.querySelectorAll<HTMLElement>(".book-page"));
       });
       if (instance) {
+        installWebKitDrawing(instance);
         installSteadyClock(instance);
         installPhysicalTabFrameSync(instance, engineRoot);
       }
